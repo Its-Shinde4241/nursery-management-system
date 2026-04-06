@@ -5,6 +5,7 @@ import com.app.nurseryServer.Service.JwtService;
 import com.app.nurseryServer.Service.UserService;
 import com.app.nurseryServer.dto.LoginRequest;
 import com.app.nurseryServer.dto.OAuthProfileCompletion;
+import com.app.nurseryServer.dto.UpdateRequest;
 import com.app.nurseryServer.dto.UserRequest;
 import com.app.nurseryServer.dto.UserResponse;
 import com.app.nurseryServer.model.MyUserDetails;
@@ -17,6 +18,7 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -33,12 +35,14 @@ public class AuthController {
     private final UserService userService;
     private final JwtService jwtService;
     private final FileStorageService fileStorageService;
+    private final PasswordEncoder passwordEncoder;
 
-    AuthController(UserService userService, JwtService jwtService, AuthenticationManager authenticationManager, FileStorageService fileStorageService) {
+    AuthController(UserService userService, JwtService jwtService, AuthenticationManager authenticationManager, FileStorageService fileStorageService, PasswordEncoder passwordEncoder) {
         this.userService = userService;
         this.jwtService = jwtService;
         this.authenticationManager = authenticationManager;
         this.fileStorageService = fileStorageService;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @PostMapping("/login")
@@ -138,9 +142,7 @@ public class AuthController {
 
     @PutMapping(value = "/user/update", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<?> updateUser(
-            @RequestPart(value = "name", required = false) String name,
-            @RequestPart(value = "phoneNumber", required = false) String phoneNumber,
-            @RequestPart(value = "address", required = false) String address,
+            @RequestPart(value = "data", required = false) UpdateRequest updateRequest,
             @RequestPart(value = "profileImage", required = false) MultipartFile profileImage,
             @AuthenticationPrincipal MyUserDetails userDetails) {
 
@@ -152,19 +154,32 @@ public class AuthController {
             User user = userService.findByEmail(userDetails.getUsername())
                     .orElseThrow(() -> new RuntimeException("User not found"));
 
-            // Update name if provided
-            if (name != null && !name.isBlank()) {
-                user.setName(name);
-            }
+            // Update fields if provided
+            if (updateRequest != null) {
+                if (updateRequest.name() != null && !updateRequest.name().isBlank()) {
+                    user.setName(updateRequest.name());
+                }
 
-            // Update phone number if provided
-            if (phoneNumber != null && !phoneNumber.isBlank()) {
-                user.setPhoneNumber(phoneNumber);
-            }
+                if (updateRequest.password() != null && !updateRequest.password().isBlank()) {
+                    String encodedPassword = passwordEncoder.encode(updateRequest.password());
+                    user.setPassword(encodedPassword);
+                }
 
-            // Update address if provided
-            if (address != null && !address.isBlank()) {
-                user.setAddress(address);
+                if (updateRequest.phoneNumber() != null && !updateRequest.phoneNumber().isBlank()) {
+                    user.setPhoneNumber(updateRequest.phoneNumber());
+                }
+
+                if (updateRequest.address() != null && !updateRequest.address().isBlank()) {
+                    user.setAddress(updateRequest.address());
+                }
+
+                if (updateRequest.dob() != null) {
+                    user.setDob(updateRequest.dob());
+                }
+
+                if (updateRequest.gender() != null && !updateRequest.gender().isBlank()) {
+                    user.setGender(updateRequest.gender());
+                }
             }
 
             // Upload image to Supabase and update URL if provided
