@@ -1,4 +1,4 @@
-package com.app.nersuryServer.controller;
+package com.app.nurseryServer.controller;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;

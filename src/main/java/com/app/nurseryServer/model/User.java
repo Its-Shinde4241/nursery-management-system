@@ -1,17 +1,14 @@
-package com.app.nersuryServer.model;
+package com.app.nurseryServer.model;
 
-import com.app.nersuryServer.dto.AuthProvider;
-import com.app.nersuryServer.dto.Role;
+import com.app.nurseryServer.dto.AuthProvider;
+import com.app.nurseryServer.dto.Role;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.Pattern;
 import lombok.*;
 
 import java.nio.ByteBuffer;
 import java.time.LocalDateTime;
-import java.util.Base64;
-import java.util.HashSet;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
 @NoArgsConstructor
 @AllArgsConstructor
@@ -35,6 +32,16 @@ public class User {
     @Column(unique = true, nullable = false)
     @Pattern(regexp = "^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$", message = "Invalid email format")
     private String email;
+
+
+    @Column(columnDefinition = "TEXT")
+    private String address;
+
+    @Column(length = 20, unique = true)
+    private String phoneNumber;
+
+    private Date dob;
+    private String gender;
 
     @Column(length = 1000)
     private String profileImageUrl;

@@ -14,7 +14,7 @@ A minimal Spring Boot starter providing JWT-based authentication with user regis
 
 ## Project Structure
 ```
-com.app.securitydemo/
+com.app.nurseryServer/
 ├── controller/          # REST endpoints
 │   ├── AuthController       # Registration & login
 │   ├── HealthController     # Health check

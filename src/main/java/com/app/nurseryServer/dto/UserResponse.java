@@ -1,4 +1,4 @@
-package com.app.nersuryServer.dto;
+package com.app.nurseryServer.dto;
 
 import java.time.LocalDateTime;
 

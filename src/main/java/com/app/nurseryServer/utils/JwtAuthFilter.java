@@ -1,7 +1,7 @@
-package com.app.nersuryServer.utils;
+package com.app.nurseryServer.utils;
 
-import com.app.nersuryServer.Service.JwtService;
-import com.app.nersuryServer.Service.UserService;
+import com.app.nurseryServer.Service.JwtService;
+import com.app.nurseryServer.Service.UserService;
 import jakarta.annotation.Nonnull;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;

@@ -1,6 +1,6 @@
-package com.app.nersuryServer.config;
+package com.app.nurseryServer.config;
 
-import com.app.nersuryServer.utils.JwtAuthFilter;
+import com.app.nurseryServer.utils.JwtAuthFilter;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

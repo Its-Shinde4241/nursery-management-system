@@ -1,8 +1,8 @@
-package com.app.nersuryServer.config;
+package com.app.nurseryServer.config;
 
-import com.app.nersuryServer.Service.JwtService;
-import com.app.nersuryServer.Service.UserService;
-import com.app.nersuryServer.model.User;
+import com.app.nurseryServer.Service.JwtService;
+import com.app.nurseryServer.Service.UserService;
+import com.app.nurseryServer.model.User;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.core.Authentication;
@@ -15,46 +15,45 @@ import java.io.IOException;
 
 @Component
 public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
-    private final UserService userService;
-    private final JwtService jwtService;
+        private final UserService userService;
+        private final JwtService jwtService;
 
-    public OAuth2SuccessHandler(UserService userService, JwtService jwtService) {
-        this.userService = userService;
-        this.jwtService = jwtService;
-    }
+        public OAuth2SuccessHandler(UserService userService, JwtService jwtService) {
+                this.userService = userService;
+                this.jwtService = jwtService;
+        }
 
-    @Override
-    public void onAuthenticationSuccess(
-            HttpServletRequest request,
-            HttpServletResponse response,
-            Authentication authentication
-    ) throws IOException {
+        @Override
+        public void onAuthenticationSuccess(
+                        HttpServletRequest request,
+                        HttpServletResponse response,
+                        Authentication authentication) throws IOException {
 
-        OAuth2AuthenticationToken oauth =
-                (OAuth2AuthenticationToken) authentication;
+                OAuth2AuthenticationToken oauth = (OAuth2AuthenticationToken) authentication;
 
-        OAuth2User oauthUser = oauth.getPrincipal();
+                OAuth2User oauthUser = oauth.getPrincipal();
 
-        String email = oauthUser.getAttribute("email");
-        String name = oauthUser.getAttribute("name");
-        String picture = oauthUser.getAttribute("picture");
-        String googleId = oauthUser.getAttribute("sub");
+                String email = oauthUser.getAttribute("email");
+                String name = oauthUser.getAttribute("name");
+                String picture = oauthUser.getAttribute("picture");
+                String googleId = oauthUser.getAttribute("sub");
 
-        User user = userService.findByEmail(email)
-                .orElseGet(() -> {
-                            User newUser = new User();
-                            newUser.setEmail(email);
-                            newUser.setName(name);
-                            newUser.setGoogleId(googleId);
-                            newUser.setProfileImageUrl(picture);
-                            return userService.createOauthUser(newUser);
-                        }
-                );
+                User user = userService.findByEmail(email)
+                                .orElseGet(() -> {
+                                        User newUser = new User();
+                                        newUser.setEmail(email);
+                                        newUser.setName(name);
+                                        newUser.setGoogleId(googleId);
+                                        newUser.setProfileImageUrl(picture);
+                                        return userService.createOauthUser(newUser);
+                                });
 
-        String jwt = jwtService.generateToken(user);
+                String jwt = jwtService.generateToken(user);
 
-        response.sendRedirect(
-                "http://localhost:8080/oauth-success?token=" + jwt
-        );
-    }
+                // response.sendRedirect(
+                // "http://localhost:8080/oauth-success?token=" + jwt
+                // );
+                response.sendRedirect(
+                                "http://localhost:3000/complete-profile?token=" + jwt);
+        }
 }

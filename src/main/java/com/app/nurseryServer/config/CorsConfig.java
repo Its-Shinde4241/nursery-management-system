@@ -1,4 +1,4 @@
-package com.app.nersuryServer.config;
+package com.app.nurseryServer.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

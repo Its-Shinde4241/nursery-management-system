@@ -1,6 +1,6 @@
-package com.app.nersuryServer.Repo;
+package com.app.nurseryServer.Repo;
 
-import com.app.nersuryServer.model.User;
+import com.app.nurseryServer.model.User;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 

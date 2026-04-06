@@ -2,7 +2,7 @@ package com.app.nurseryServer.dto;
 
 import jakarta.validation.constraints.NotBlank;
 
-public record RegisterRequest(
+public record UserRequest(
         @NotBlank(message = "name is required")
         String name,
         @NotBlank(message = "password is required")

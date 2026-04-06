@@ -1,11 +1,12 @@
-package com.app.nersuryServer.Service;
+package com.app.nurseryServer.Service;
 
-import com.app.nersuryServer.dto.AuthProvider;
-import com.app.nersuryServer.dto.Role;
-import com.app.nersuryServer.dto.UserResponse;
-import com.app.nersuryServer.model.MyUserDetails;
-import com.app.nersuryServer.Repo.UserRepo;
-import com.app.nersuryServer.model.User;
+import com.app.nurseryServer.dto.AuthProvider;
+import com.app.nurseryServer.dto.Role;
+import com.app.nurseryServer.dto.UserRequest;
+import com.app.nurseryServer.dto.UserResponse;
+import com.app.nurseryServer.model.MyUserDetails;
+import com.app.nurseryServer.Repo.UserRepo;
+import com.app.nurseryServer.model.User;
 import jakarta.transaction.Transactional;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -38,19 +39,19 @@ public class UserService implements UserDetailsService {
         return new MyUserDetails(user);
     }
 
-    public User createUser(String email, String password, String name) {
-        if (userRepo.existsByEmail(email)) {
-            throw new RuntimeException("User with email " + email + " already exists.");
+    public User createUser(UserRequest userRequest) {
+        if (userRepo.existsByEmail(userRequest.email())) {
+            throw new RuntimeException("User with email " + userRequest.email() + " already exists.");
         }
 
         User user = new User();
-        user.setName(name);
-        user.setEmail(email);
-        String encodedPassword = passwordEncoder.encode(password);
+        user.setName(userRequest.name());
+        user.setEmail(userRequest.email());
+        String encodedPassword = passwordEncoder.encode(userRequest.password());
         user.setPassword(encodedPassword);
         user.setRoles(Collections.singleton(Role.CUSTOMER));
-        user.setCreatedAt(LocalDateTime.now());
-        user.setUpdatedAt(LocalDateTime.now());
+        user.setAddress(userRequest.address());
+        user.setPhoneNumber(userRequest.phoneNumber());
         user.setAuthProvider(AuthProvider.LOCAL);
 
         return userRepo.save(user);
@@ -69,6 +70,7 @@ public class UserService implements UserDetailsService {
         user.setAuthProvider(AuthProvider.GOOGLE);
         user.setCreatedAt(LocalDateTime.now());
         user.setUpdatedAt(LocalDateTime.now());
+        user.setRoles(Collections.singleton(Role.CUSTOMER));
         return userRepo.save(user);
     }
 

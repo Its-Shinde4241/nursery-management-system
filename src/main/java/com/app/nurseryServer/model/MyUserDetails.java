@@ -1,4 +1,4 @@
-package com.app.nersuryServer.model;
+package com.app.nurseryServer.model;
 
 import lombok.Getter;
 import org.springframework.security.core.GrantedAuthority;

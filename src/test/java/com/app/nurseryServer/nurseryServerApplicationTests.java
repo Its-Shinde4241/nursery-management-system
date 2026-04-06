@@ -1,10 +1,10 @@
-package com.app.nersuryServer;
+package com.app.nurseryServer;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 
 @SpringBootTest
-class nersuryServerApplicationTests {
+class nurseryServerApplicationTests {
 
     @Test
     void contextLoads() {

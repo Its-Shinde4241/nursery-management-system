@@ -1,13 +1,14 @@
-package com.app.nersuryServer.controller;
+package com.app.nurseryServer.controller;
 
-import com.app.nersuryServer.Service.FileStorageService;
-import com.app.nersuryServer.Service.JwtService;
-import com.app.nersuryServer.Service.UserService;
-import com.app.nersuryServer.dto.LoginRequest;
-import com.app.nersuryServer.dto.RegisterRequest;
-import com.app.nersuryServer.dto.UserResponse;
-import com.app.nersuryServer.model.MyUserDetails;
-import com.app.nersuryServer.model.User;
+import com.app.nurseryServer.Service.FileStorageService;
+import com.app.nurseryServer.Service.JwtService;
+import com.app.nurseryServer.Service.UserService;
+import com.app.nurseryServer.dto.LoginRequest;
+import com.app.nurseryServer.dto.OAuthProfileCompletion;
+import com.app.nurseryServer.dto.UserRequest;
+import com.app.nurseryServer.dto.UserResponse;
+import com.app.nurseryServer.model.MyUserDetails;
+import com.app.nurseryServer.model.User;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -75,13 +76,13 @@ public class AuthController {
     }
 
     @PostMapping("/register")
-    public ResponseEntity<?> register(@RequestBody RegisterRequest registerRequest) {
+    public ResponseEntity<?> register(@RequestBody UserRequest userRequest) {
         User user;
         try {
-            if (userService.findByEmail(registerRequest.email()).isPresent()) {
-                return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("User already exists with email: " + registerRequest.email());
+            if (userService.findByEmail(userRequest.email()).isPresent()) {
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("User already exists with email: " + userRequest.email());
             }
-            user = userService.createUser(registerRequest.email(), registerRequest.password(), registerRequest.name());
+            user = userService.createUser(userRequest);
             String jwtToken = jwtService.generateToken(user);
 
             Map<String, Object> response = new HashMap<>();
@@ -103,9 +104,43 @@ public class AuthController {
         response.sendRedirect("/oauth2/authorization/google");
     }
 
+    @PostMapping("/complete-oauth-profile")
+    public ResponseEntity<?> completeOAuthProfile(
+            @RequestBody OAuthProfileCompletion request,
+            @AuthenticationPrincipal MyUserDetails userDetails) {
+
+        if (userDetails == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("User not authenticated");
+        }
+
+        try {
+            User user = userService.findByEmail(userDetails.getUsername())
+                    .orElseThrow(() -> new RuntimeException("User not found"));
+
+            // Update phone number and address
+            user.setPhoneNumber(request.phoneNumber());
+            user.setAddress(request.address());
+            user.setUpdatedAt(LocalDateTime.now());
+
+            User updatedUser = userService.updateUser(user);
+            Map<String, Object> response = new HashMap<>();
+            response.put("message", "Profile completed successfully");
+            response.put("user", userService.getUserResponse(updatedUser));
+
+            return ResponseEntity.ok(response);
+
+        } catch (Exception e) {
+            Map<String, Object> response = new HashMap<>();
+            response.put("error", e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        }
+    }
+
     @PutMapping(value = "/user/update", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<?> updateUser(
             @RequestPart(value = "name", required = false) String name,
+            @RequestPart(value = "phoneNumber", required = false) String phoneNumber,
+            @RequestPart(value = "address", required = false) String address,
             @RequestPart(value = "profileImage", required = false) MultipartFile profileImage,
             @AuthenticationPrincipal MyUserDetails userDetails) {
 
@@ -120,6 +155,16 @@ public class AuthController {
             // Update name if provided
             if (name != null && !name.isBlank()) {
                 user.setName(name);
+            }
+
+            // Update phone number if provided
+            if (phoneNumber != null && !phoneNumber.isBlank()) {
+                user.setPhoneNumber(phoneNumber);
+            }
+
+            // Update address if provided
+            if (address != null && !address.isBlank()) {
+                user.setAddress(address);
             }
 
             // Upload image to Supabase and update URL if provided

@@ -1,4 +1,4 @@
-package com.app.nersuryServer.controller;
+package com.app.nurseryServer.controller;
 
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
