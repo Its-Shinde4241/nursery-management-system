@@ -1,4 +1,4 @@
-package com.app.securitydemo.Service;
+package com.app.nersuryServer.Service;
 
 import okhttp3.*;
 import org.springframework.beans.factory.annotation.Value;

@@ -1,7 +1,7 @@
-package com.app.securitydemo.Service;
+package com.app.nersuryServer.Service;
 
 
-import com.app.securitydemo.model.User;
+import com.app.nersuryServer.model.User;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;

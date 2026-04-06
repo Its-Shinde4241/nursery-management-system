@@ -1,4 +1,4 @@
-package com.app.securitydemo.dto;
+package com.app.nersuryServer.dto;
 
 import java.time.LocalDateTime;
 
@@ -8,8 +8,8 @@ public record UserResponse(
         String email,
         String profileImageUrl,
         String googleId,
-        String loginMethod,
+        AuthProvider authProvider,
         LocalDateTime createdAt,
-        LocalDateTime updatedAt
-) {
+        LocalDateTime updatedAt,
+        java.util.Set<Role> roles) {
 }

@@ -1,4 +1,4 @@
-package com.app.securitydemo.controller;
+package com.app.nersuryServer.controller;
 
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -9,6 +9,6 @@ public class HomeController {
 
     @GetMapping("/")
     public String home() {
-        return "STARTER API RUNNING ON!";
+        return "Nersury  API RUNNING ON!";
     }
 }

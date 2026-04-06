@@ -1,4 +1,4 @@
-package com.app.securitydemo.dto;
+package com.app.nersuryServer.dto;
 
 public record LoginRequest(
         String email,

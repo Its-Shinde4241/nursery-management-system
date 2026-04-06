@@ -1,6 +1,6 @@
-package com.app.securitydemo.Repo;
+package com.app.nersuryServer.Repo;
 
-import com.app.securitydemo.model.User;
+import com.app.nersuryServer.model.User;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 

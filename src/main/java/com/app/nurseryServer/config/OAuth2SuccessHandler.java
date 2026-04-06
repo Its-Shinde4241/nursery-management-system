@@ -1,8 +1,8 @@
-package com.app.securitydemo.config;
+package com.app.nersuryServer.config;
 
-import com.app.securitydemo.Service.JwtService;
-import com.app.securitydemo.Service.UserService;
-import com.app.securitydemo.model.User;
+import com.app.nersuryServer.Service.JwtService;
+import com.app.nersuryServer.Service.UserService;
+import com.app.nersuryServer.model.User;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.core.Authentication;

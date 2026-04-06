@@ -1,9 +1,11 @@
-package com.app.securitydemo.Service;
+package com.app.nersuryServer.Service;
 
-import com.app.securitydemo.dto.UserResponse;
-import com.app.securitydemo.model.MyUserDetails;
-import com.app.securitydemo.Repo.UserRepo;
-import com.app.securitydemo.model.User;
+import com.app.nersuryServer.dto.AuthProvider;
+import com.app.nersuryServer.dto.Role;
+import com.app.nersuryServer.dto.UserResponse;
+import com.app.nersuryServer.model.MyUserDetails;
+import com.app.nersuryServer.Repo.UserRepo;
+import com.app.nersuryServer.model.User;
 import jakarta.transaction.Transactional;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -12,6 +14,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.Collections;
 import java.util.Optional;
 
 
@@ -45,9 +48,10 @@ public class UserService implements UserDetailsService {
         user.setEmail(email);
         String encodedPassword = passwordEncoder.encode(password);
         user.setPassword(encodedPassword);
+        user.setRoles(Collections.singleton(Role.CUSTOMER));
         user.setCreatedAt(LocalDateTime.now());
         user.setUpdatedAt(LocalDateTime.now());
-        user.setLoginMethod("LOCAL");
+        user.setAuthProvider(AuthProvider.LOCAL);
 
         return userRepo.save(user);
     }
@@ -62,7 +66,7 @@ public class UserService implements UserDetailsService {
 
     public User createOauthUser(User user) {
         user.setPassword(null);
-        user.setLoginMethod("GOOGLE");
+        user.setAuthProvider(AuthProvider.GOOGLE);
         user.setCreatedAt(LocalDateTime.now());
         user.setUpdatedAt(LocalDateTime.now());
         return userRepo.save(user);
@@ -75,9 +79,10 @@ public class UserService implements UserDetailsService {
                 user.getEmail(),
                 user.getProfileImageUrl(),
                 user.getGoogleId(),
-                user.getLoginMethod(),
+                user.getAuthProvider(),
                 user.getCreatedAt(),
-                user.getUpdatedAt()
+                user.getUpdatedAt(),
+                user.getRoles()
         );
     }
 }

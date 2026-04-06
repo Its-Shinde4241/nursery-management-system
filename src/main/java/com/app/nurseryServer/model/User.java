@@ -1,11 +1,10 @@
-package com.app.securitydemo.model;
+package com.app.nersuryServer.model;
 
-import com.app.securitydemo.dto.Role;
+import com.app.nersuryServer.dto.AuthProvider;
+import com.app.nersuryServer.dto.Role;
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+import jakarta.validation.constraints.Pattern;
+import lombok.*;
 
 import java.nio.ByteBuffer;
 import java.time.LocalDateTime;
@@ -16,14 +15,15 @@ import java.util.UUID;
 
 @NoArgsConstructor
 @AllArgsConstructor
-@Data
+@Getter
+@Setter
 @Entity(name = "users")
 public class User {
     @Id
     @GeneratedValue
     private UUID id;
 
-    //    surrogate key for business logic
+    // surrogate key for business logic
     @Column(nullable = false, unique = true, updatable = false)
     private String userId;
 
@@ -33,6 +33,7 @@ public class User {
     private String password;
 
     @Column(unique = true, nullable = false)
+    @Pattern(regexp = "^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$", message = "Invalid email format")
     private String email;
 
     @Column(length = 1000)
@@ -41,8 +42,8 @@ public class User {
     @Column(unique = true)
     private String googleId;
 
-    @Column(name = "login_method", nullable = false)
-    private String loginMethod = "LOCAL";
+    @Column(name = "auth_provider", nullable = false)
+    private AuthProvider authProvider = AuthProvider.LOCAL;
 
     @Column(nullable = false)
     private LocalDateTime createdAt;
@@ -55,7 +56,7 @@ public class User {
     @CollectionTable(name = "user_roles", joinColumns = @JoinColumn(name = "user_id"))
     @Enumerated(EnumType.STRING)
     @Column(name = "role", nullable = false)
-    private Set<Role> roles = new HashSet<>(Set.of(Role.USER));
+    private Set<Role> roles = new HashSet<>();
 
     @PrePersist
     public void generateUserId() {
@@ -77,5 +78,5 @@ public class User {
     public void preUpdate() {
         this.updatedAt = LocalDateTime.now();
     }
-//    private String role;
+    // private String role;
 }

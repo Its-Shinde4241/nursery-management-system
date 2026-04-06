@@ -1,4 +1,4 @@
-package com.app.securitydemo.config;
+package com.app.nersuryServer.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

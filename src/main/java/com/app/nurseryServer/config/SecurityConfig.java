@@ -1,6 +1,6 @@
-package com.app.securitydemo.config;
+package com.app.nersuryServer.config;
 
-import com.app.securitydemo.utils.JwtAuthFilter;
+import com.app.nersuryServer.utils.JwtAuthFilter;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

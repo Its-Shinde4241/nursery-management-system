@@ -1,4 +1,4 @@
-package com.app.securitydemo.controller;
+package com.app.nersuryServer.controller;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;

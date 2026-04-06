@@ -1,13 +1,13 @@
-package com.app.securitydemo.controller;
+package com.app.nersuryServer.controller;
 
-import com.app.securitydemo.Service.FileStorageService;
-import com.app.securitydemo.Service.JwtService;
-import com.app.securitydemo.Service.UserService;
-import com.app.securitydemo.dto.LoginRequest;
-import com.app.securitydemo.dto.RegisterRequest;
-import com.app.securitydemo.dto.UserResponse;
-import com.app.securitydemo.model.MyUserDetails;
-import com.app.securitydemo.model.User;
+import com.app.nersuryServer.Service.FileStorageService;
+import com.app.nersuryServer.Service.JwtService;
+import com.app.nersuryServer.Service.UserService;
+import com.app.nersuryServer.dto.LoginRequest;
+import com.app.nersuryServer.dto.RegisterRequest;
+import com.app.nersuryServer.dto.UserResponse;
+import com.app.nersuryServer.model.MyUserDetails;
+import com.app.nersuryServer.model.User;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;

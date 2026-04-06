@@ -1,13 +1,13 @@
-package com.app.securitydemo;
+package com.app.nersuryServer;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication
-public class SecurityDemoApplication {
+public class nersuryServerApplication {
 
     public static void main(String[] args) {
-        SpringApplication.run(SecurityDemoApplication.class, args);
+        SpringApplication.run(nersuryServerApplication.class, args);
     }
 
 }
