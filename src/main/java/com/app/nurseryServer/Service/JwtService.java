@@ -20,6 +20,9 @@ public class JwtService {
     @Value("${jwt.secret}")
     private String secretKey;
 
+    // JWT expiration: 30 minutes (1800000 milliseconds)
+    private static final long JWT_EXPIRATION_TIME = 1800000;
+
     public String generateToken(User user) {
         return Jwts.builder()
                 .subject(user.getUserId())             // WHO
@@ -27,7 +30,7 @@ public class JwtService {
                 .claim("roles", user.getRoles())
                 .issuer("security-api")
                 .issuedAt(new Date())
-                .expiration(new Date(System.currentTimeMillis() + 43200000))
+                .expiration(new Date(System.currentTimeMillis() + JWT_EXPIRATION_TIME))
                 .id(UUID.randomUUID().toString())          // WHICH TOKEN
                 .signWith(getSecretKey())
                 .compact();
@@ -61,8 +64,8 @@ public class JwtService {
                             .getPayload()
             );
         } catch (Exception e) {
-            e.printStackTrace();
-            throw new RuntimeException(e);
+            // Do not log exception details - prevents information disclosure
+            throw new RuntimeException("Invalid or expired token");
         }
     }
 

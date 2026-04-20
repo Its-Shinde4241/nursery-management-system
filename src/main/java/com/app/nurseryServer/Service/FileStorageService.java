@@ -22,8 +22,16 @@ public class FileStorageService {
     @Value("${supabase.bucket:complaint-images}")
     private String bucketName;
 
+
+    long maxFileSize;
+
+    FileStorageService() {
+        this.maxFileSize = 5 * 1024 * 1024;
+    }
+
     private final OkHttpClient httpClient = new OkHttpClient();
     private final List<String> allowedExtensions = List.of("jpg", "jpeg", "png", "webp");
+    private final List<String> allowedMimeTypes = List.of("image/jpeg", "image/png", "image/webp");
 
     public List<String> storeFiles(MultipartFile[] files) throws IOException {
         List<String> fileUrls = new ArrayList<>();
@@ -37,15 +45,20 @@ public class FileStorageService {
                 continue;
             }
 
-            long maxFileSize = 5 * 1024 * 1024;
             if (file.getSize() > maxFileSize) {
                 throw new IllegalArgumentException(
-                        "File size exceeds maximum limit of 5MB: " + file.getOriginalFilename());
+                        "File size exceeds maximum limit of 5MB");
             }
 
             String originalFilename = file.getOriginalFilename();
             if (originalFilename == null || !isValidFileExtension(originalFilename)) {
                 throw new IllegalArgumentException("Invalid file type. Allowed: jpg, jpeg, png, webp");
+            }
+
+            // Validate MIME type
+            String mimeType = file.getContentType();
+            if (mimeType == null || !allowedMimeTypes.contains(mimeType)) {
+                throw new IllegalArgumentException("Invalid file MIME type: " + mimeType);
             }
 
             String fileExtension = originalFilename.substring(originalFilename.lastIndexOf("."));
@@ -63,7 +76,6 @@ public class FileStorageService {
             throw new IllegalArgumentException("File is empty");
         }
 
-        long maxFileSize = 5 * 1024 * 1024;
         if (file.getSize() > maxFileSize) {
             throw new IllegalArgumentException("File size exceeds maximum limit of 5MB");
         }
@@ -71,6 +83,12 @@ public class FileStorageService {
         String originalFilename = file.getOriginalFilename();
         if (originalFilename == null || !isValidFileExtension(originalFilename)) {
             throw new IllegalArgumentException("Invalid file type. Allowed: jpg, jpeg, png, webp");
+        }
+
+        // Validate MIME type
+        String mimeType = file.getContentType();
+        if (mimeType == null || !allowedMimeTypes.contains(mimeType)) {
+            throw new IllegalArgumentException("Invalid file MIME type");
         }
 
         String fileExtension = originalFilename.substring(originalFilename.lastIndexOf("."));

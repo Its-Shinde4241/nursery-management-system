@@ -16,8 +16,9 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.Optional;
-
+import java.util.Set;
 
 @Service
 @Transactional
@@ -84,7 +85,71 @@ public class UserService implements UserDetailsService {
                 user.getAuthProvider(),
                 user.getCreatedAt(),
                 user.getUpdatedAt(),
-                user.getRoles()
-        );
+                user.getRoles());
+    }
+
+    // Check if any admin users exist
+    public boolean hasAdminUsers() {
+        return userRepo.findAll().stream()
+                .anyMatch(user -> user.getRoles().contains(Role.ADMIN));
+    }
+
+    // Promote user to ADMIN role
+    public User promoteToAdmin(String email) {
+        User user = userRepo.findByEmail(email)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found with email: " + email));
+
+        Set<Role> roles = new HashSet<>(user.getRoles());
+        roles.add(Role.ADMIN);
+        user.setRoles(roles);
+        user.setUpdatedAt(LocalDateTime.now());
+
+        return userRepo.save(user);
+    }
+
+    // Promote user to MANAGER role
+    public User promoteToManager(String email) {
+        User user = userRepo.findByEmail(email)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found with email: " + email));
+
+        Set<Role> roles = new HashSet<>(user.getRoles());
+        roles.add(Role.MANAGER);
+        user.setRoles(roles);
+        user.setUpdatedAt(LocalDateTime.now());
+
+        return userRepo.save(user);
+    }
+
+    // Remove role from user
+    public User removeRole(String email, Role role) {
+        User user = userRepo.findByEmail(email)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found with email: " + email));
+        
+        Set<Role> roles = new HashSet<>(user.getRoles());
+        roles.remove(role);
+        // Ensure user always has at least CUSTOMER role
+        if (roles.isEmpty()) {
+            roles.add(Role.CUSTOMER);
+        }
+        user.setRoles(roles);
+        user.setUpdatedAt(LocalDateTime.now());
+        
+        return userRepo.save(user);
+    }
+
+    // Lock account after excessive failed login attempts
+    public void lockAccount(String email) {
+        User user = userRepo.findByEmail(email)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found"));
+        user.setAccountLocked(true);
+        user.setUpdatedAt(LocalDateTime.now());
+        userRepo.save(user);
+    }
+
+    // Check if account is locked
+    public boolean isAccountLocked(String email) {
+        return userRepo.findByEmail(email)
+                .map(User::getAccountLocked)
+                .orElse(false);
     }
 }

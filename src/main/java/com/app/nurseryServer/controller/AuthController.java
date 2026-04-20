@@ -5,15 +5,22 @@ import com.app.nurseryServer.Service.JwtService;
 import com.app.nurseryServer.Service.UserService;
 import com.app.nurseryServer.dto.LoginRequest;
 import com.app.nurseryServer.dto.OAuthProfileCompletion;
+import com.app.nurseryServer.dto.Role;
 import com.app.nurseryServer.dto.UpdateRequest;
 import com.app.nurseryServer.dto.UserRequest;
 import com.app.nurseryServer.dto.UserResponse;
 import com.app.nurseryServer.model.MyUserDetails;
 import com.app.nurseryServer.model.User;
+import com.app.nurseryServer.utils.RateLimiter;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -31,39 +38,62 @@ import java.util.Map;
 @RequestMapping("/api/auth")
 public class AuthController {
 
+    private static final Logger logger = LoggerFactory.getLogger(AuthController.class);
+
     private final AuthenticationManager authenticationManager;
     private final UserService userService;
     private final JwtService jwtService;
     private final FileStorageService fileStorageService;
     private final PasswordEncoder passwordEncoder;
+    private final RateLimiter rateLimiter;
 
-    AuthController(UserService userService, JwtService jwtService, AuthenticationManager authenticationManager, FileStorageService fileStorageService, PasswordEncoder passwordEncoder) {
+    AuthController(UserService userService, JwtService jwtService, AuthenticationManager authenticationManager,
+            FileStorageService fileStorageService, PasswordEncoder passwordEncoder, RateLimiter rateLimiter) {
         this.userService = userService;
         this.jwtService = jwtService;
         this.authenticationManager = authenticationManager;
         this.fileStorageService = fileStorageService;
         this.passwordEncoder = passwordEncoder;
+        this.rateLimiter = rateLimiter;
     }
 
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody LoginRequest loginRequest) {
-        System.out.println("Attempting to authenticate user: " + loginRequest.email());
-        try {
-            Authentication authenticationRequest
-                    = new UsernamePasswordAuthenticationToken(
-                    loginRequest.email(),
-                    loginRequest.password()
-            );
+        // Check if account is locked
+        if (userService.isAccountLocked(loginRequest.email())) {
+            logger.warn("Login attempt on locked account");
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of(
+                            "error", "Account is locked",
+                            "message", "Your account has been locked due to too many failed login attempts. Please contact support."
+                    ));
+        }
 
-            Authentication authenticationResponse
-                    = this.authenticationManager.authenticate(authenticationRequest);
+        // Check rate limiting
+        if (rateLimiter.isRateLimited(loginRequest.email())) {
+            logger.warn("Rate limit exceeded");
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .body(Map.of(
+                            "error", "Too many failed login attempts",
+                            "message", "Account temporarily locked. Please try again later."));
+        }
+
+        try {
+            Authentication authenticationRequest = new UsernamePasswordAuthenticationToken(
+                    loginRequest.email(),
+                    loginRequest.password());
+
+            Authentication authenticationResponse = this.authenticationManager.authenticate(authenticationRequest);
 
             MyUserDetails myUserDetails = (MyUserDetails) authenticationResponse.getPrincipal();
             User user = myUserDetails.getUser();
 
             String jwtToken = jwtService.generateToken(user);
 
-            System.out.println("User " + user + " authenticated successfully.");
+            // Clear rate limit attempts on successful login
+            rateLimiter.clearAttempts(loginRequest.email());
+
+            logger.info("User {} authenticated successfully", user.getUserId());
 
             Map<String, Object> response = new HashMap<>();
             response.put("token", jwtToken);
@@ -72,22 +102,53 @@ public class AuthController {
             return ResponseEntity.status(HttpStatus.OK).body(response);
 
         } catch (Exception e) {
-            System.out.println("Authentication failed for user: " + loginRequest.email() + " Error: " + e.getMessage());
-            Map<String, Object> response = new HashMap<>();
-            response.put("message", "Invalid email or password");
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
+            // Record failed attempt
+            rateLimiter.recordAttempt(loginRequest.email());
+
+            int remainingAttempts = rateLimiter.getRemainingAttempts(loginRequest.email());
+            logger.warn("Authentication failed (Remaining attempts: {})", remainingAttempts);
+
+            // Lock account after max attempts reached
+            if (remainingAttempts == 0) {
+                userService.lockAccount(loginRequest.email());
+            }
+
+            Map<String, Object> errorResponse = new HashMap<>();
+            errorResponse.put("message", "Invalid email or password");
+            if (remainingAttempts == 0) {
+                errorResponse.put("warning", "Account locked due to too many failed attempts");
+            } else {
+                errorResponse.put("remaining_attempts", remainingAttempts);
+            }
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(errorResponse);
         }
     }
 
     @PostMapping("/register")
-    public ResponseEntity<?> register(@RequestBody UserRequest userRequest) {
+    public ResponseEntity<?> register(@Valid @RequestBody UserRequest userRequest) {
         User user;
         try {
+            // Check rate limiting on register endpoint
+            if (rateLimiter.isRateLimited("register:" + userRequest.email())) {
+                logger.warn("Register rate limit exceeded for email: {}", userRequest.email());
+                return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                        .body(Map.of(
+                                "error", "Too many registration attempts",
+                                "message", "Please try again later."
+                        ));
+            }
+
             if (userService.findByEmail(userRequest.email()).isPresent()) {
-                return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("User already exists with email: " + userRequest.email());
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                        .body("User already exists with email: " + userRequest.email());
             }
             user = userService.createUser(userRequest);
             String jwtToken = jwtService.generateToken(user);
+
+            // Clear rate limit on successful registration
+            rateLimiter.clearAttempts("register:" + userRequest.email());
+
+            logger.info("User registered successfully: {}", user.getUserId());
 
             Map<String, Object> response = new HashMap<>();
             response.put("token", jwtToken);
@@ -96,9 +157,11 @@ public class AuthController {
 
             return ResponseEntity.status(HttpStatus.CREATED).body(response);
         } catch (Exception e) {
-            System.out.println("Registration failed: " + e.getMessage());
+            // Record failed registration attempt for rate limiting
+            rateLimiter.recordAttempt("register:" + userRequest.email());
+            logger.error("Registration failed for user");
             Map<String, Object> response = new HashMap<>();
-            response.put("message", "Registration failed: " + e.getMessage());
+            response.put("message", "Registration failed");
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
         }
     }
@@ -184,9 +247,9 @@ public class AuthController {
 
             // Upload image to Supabase and update URL if provided
             if (profileImage != null && !profileImage.isEmpty()) {
-                System.out.println("reached here ");
+                logger.debug("Uploading profile image for user: {}", user.getUserId());
                 String imageUrl = fileStorageService.storeProfileImage(profileImage, user.getUserId());
-                System.out.println("saved image url: " + imageUrl);
+                logger.debug("Profile image saved with URL: {}", imageUrl);
 
                 user.setProfileImageUrl(imageUrl);
             }
@@ -230,10 +293,109 @@ public class AuthController {
         return ResponseEntity.ok(
                 Map.of(
                         "authenticated", true,
-                        "user", userService.getUserResponse(user)
-                )
-        );
+                        "user", userService.getUserResponse(user)));
     }
 
+    // Promote user to ADMIN (First admin promotion requires no auth, subsequent
+    // require ADMIN role)
+    @PostMapping("/promote-to-admin")
+    public ResponseEntity<?> promoteToAdmin(
+            @RequestBody Map<String, String> request,
+            @AuthenticationPrincipal MyUserDetails userDetails) {
+        try {
+            String email = request.get("email");
+            if (email == null || email.isBlank()) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Email is required"));
+            }
+
+            boolean hasAdmin = userService.hasAdminUsers();
+
+            // Allow first admin promotion without authentication
+            // After first admin exists, only admins can promote
+            if (hasAdmin && userDetails == null) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(Map.of("error", "Only ADMIN users can promote other users to ADMIN"));
+            }
+
+            if (hasAdmin && userDetails != null) {
+                User currentUser = userDetails.getUser();
+                if (!currentUser.getRoles().contains(Role.ADMIN)) {
+                    return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                            .body(Map.of("error", "Only ADMIN users can promote other users"));
+                }
+            }
+
+            User promotedUser = userService.promoteToAdmin(email);
+            Map<String, Object> response = new HashMap<>();
+            response.put("message", "User promoted to ADMIN successfully");
+            response.put("user", userService.getUserResponse(promotedUser));
+
+            return ResponseEntity.ok(response);
+
+        } catch (Exception e) {
+            Map<String, Object> response = new HashMap<>();
+            response.put("error", e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        }
+    }
+
+    // Promote user to MANAGER (Admin only)
+    @PostMapping("/promote-to-manager")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<?> promoteToManager(@RequestBody Map<String, String> request) {
+        try {
+            String email = request.get("email");
+            if (email == null || email.isBlank()) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Email is required"));
+            }
+
+            User promotedUser = userService.promoteToManager(email);
+            Map<String, Object> response = new HashMap<>();
+            response.put("message", "User promoted to MANAGER successfully");
+            response.put("user", userService.getUserResponse(promotedUser));
+
+            return ResponseEntity.ok(response);
+
+        } catch (Exception e) {
+            Map<String, Object> response = new HashMap<>();
+            response.put("error", e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        }
+    }
+
+    // Remove role from user (Admin only)
+    @PostMapping("/remove-role")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<?> removeRole(@RequestBody Map<String, String> request) {
+        try {
+            String email = request.get("email");
+            String roleStr = request.get("role");
+
+            if (email == null || email.isBlank()) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Email is required"));
+            }
+            if (roleStr == null || roleStr.isBlank()) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Role is required"));
+            }
+
+            Role role = Role.valueOf(roleStr.toUpperCase());
+            User updatedUser = userService.removeRole(email, role);
+
+            Map<String, Object> response = new HashMap<>();
+            response.put("message", "Role removed successfully");
+            response.put("user", userService.getUserResponse(updatedUser));
+
+            return ResponseEntity.ok(response);
+
+        } catch (IllegalArgumentException e) {
+            Map<String, Object> response = new HashMap<>();
+            response.put("error", "Invalid role: " + e.getMessage());
+            return ResponseEntity.badRequest().body(response);
+        } catch (Exception e) {
+            Map<String, Object> response = new HashMap<>();
+            response.put("error", e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        }
+    }
 
 }

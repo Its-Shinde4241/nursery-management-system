@@ -1,0 +1,1636 @@
+================================================================================
+NURSERY MANAGEMENT SYSTEM - COMPLETE API ENDPOINTS REFERENCE
+================================================================================
+
+This document contains all API endpoints with their method types, request formats,
+and response formats.
+
+BASE URL: http://localhost:8080
+
+================================================================================
+1. HOME CONTROLLER
+================================================================================
+
+Endpoint: /
+Method: GET
+Request Type: No request body
+Response Status: 200 OK
+Response Format:
+  {
+    "String": "Nersury API RUNNING ON!"
+  }
+
+
+================================================================================
+2. HEALTH CONTROLLER (/health)
+================================================================================
+
+Endpoint: /health/check
+Method: GET
+Request Type: No request body
+Response Status: 200 OK
+Response Format:
+  {
+    "String": "Service is up and running"
+  }
+
+
+================================================================================
+3. AUTH CONTROLLER (/api/auth)
+================================================================================
+
+3.1 User Login
+Endpoint: /api/auth/login
+Method: POST
+Request Type: application/json
+Request Format:
+  {
+    "email": "string",
+    "password": "string"
+  }
+Response Status: 
+  200 OK (Success)
+  401 UNAUTHORIZED (Invalid credentials)
+  403 FORBIDDEN (Account locked)
+  429 TOO_MANY_REQUESTS (Rate limit exceeded)
+Response Format Success:
+  {
+    "token": "jwt_token_string",
+    "user": {
+      "userId": "string",
+      "email": "string",
+      "name": "string",
+      "phoneNumber": "string (or null)",
+      "address": "string (or null)",
+      "profileImageUrl": "string (or null)",
+      "roles": ["ADMIN", "MANAGER", "USER"]
+    },
+    "message": "Login successful"
+  }
+Response Format Error:
+  {
+    "message": "Invalid email or password",
+    "remaining_attempts": "number (or null)",
+    "warning": "string (or null)"
+  }
+
+---
+
+3.2 User Registration
+Endpoint: /api/auth/register
+Method: POST
+Request Type: application/json
+Request Format:
+  {
+    "email": "string (email format)",
+    "password": "string (min 6 chars)",
+    "name": "string"
+  }
+Response Status:
+  201 CREATED (Success)
+  400 BAD_REQUEST (User exists or validation failed)
+  429 TOO_MANY_REQUESTS (Rate limit exceeded)
+Response Format Success:
+  {
+    "token": "jwt_token_string",
+    "user": {
+      "userId": "string",
+      "email": "string",
+      "name": "string",
+      "phoneNumber": null,
+      "address": null,
+      "profileImageUrl": null,
+      "roles": ["USER"]
+    },
+    "message": "Registration successful"
+  }
+Response Format Error:
+  {
+    "message": "User already exists with email: ...",
+    "error": "string"
+  }
+
+---
+
+3.3 Google Login Redirect
+Endpoint: /api/auth/google/login
+Method: GET
+Request Type: No request body
+Response: Redirects to Google OAuth2 authorization endpoint
+Note: This is handled by Spring Security OAuth2
+
+---
+
+3.4 Complete OAuth Profile
+Endpoint: /api/auth/complete-oauth-profile
+Method: POST
+Authentication: Required (JWT Token in Authorization header)
+Request Type: application/json
+Request Format:
+  {
+    "phoneNumber": "string",
+    "address": "string"
+  }
+Response Status:
+  200 OK (Success)
+  400 BAD_REQUEST (Validation failed)
+  401 UNAUTHORIZED (Not authenticated)
+  500 INTERNAL_SERVER_ERROR
+Response Format Success:
+  {
+    "message": "Profile completed successfully",
+    "user": {
+      "userId": "string",
+      "email": "string",
+      "name": "string",
+      "phoneNumber": "string",
+      "address": "string",
+      "profileImageUrl": "string (or null)",
+      "roles": ["USER"]
+    }
+  }
+
+---
+
+3.5 Update User Profile
+Endpoint: /api/auth/user/update
+Method: PUT
+Authentication: Required (JWT Token)
+Request Type: multipart/form-data
+Request Format:
+  Form Data:
+    - data: JSON object (optional)
+      {
+        "name": "string (optional)",
+        "password": "string (optional)",
+        "phoneNumber": "string (optional)",
+        "address": "string (optional)",
+        "dob": "date (optional)",
+        "gender": "string (optional)"
+      }
+    - profileImage: File (optional, image file)
+Response Status:
+  200 OK (Success)
+  400 BAD_REQUEST (Validation failed)
+  401 UNAUTHORIZED (Not authenticated)
+  500 INTERNAL_SERVER_ERROR
+Response Format Success:
+  {
+    "message": "User updated successfully",
+    "user": {
+      "userId": "string",
+      "email": "string",
+      "name": "string",
+      "phoneNumber": "string",
+      "address": "string",
+      "profileImageUrl": "string",
+      "roles": ["ADMIN", "MANAGER", "USER"]
+    }
+  }
+
+---
+
+3.6 Get Current User
+Endpoint: /api/auth/me
+Method: GET
+Authentication: Required (JWT Token)
+Request Type: No request body
+Response Status:
+  200 OK (Authenticated)
+  401 UNAUTHORIZED (Not authenticated)
+Response Format Success:
+  {
+    "authenticated": true,
+    "user": {
+      "userId": "string",
+      "email": "string",
+      "name": "string",
+      "phoneNumber": "string",
+      "address": "string",
+      "profileImageUrl": "string",
+      "roles": ["ADMIN", "MANAGER", "USER"]
+    }
+  }
+Response Format Error:
+  {
+    "authenticated": false
+  }
+
+---
+
+3.7 Promote User to Admin
+Endpoint: /api/auth/promote-to-admin
+Method: POST
+Authentication: Required for subsequent promotions (JWT Token) - First admin needs no auth
+Request Type: application/json
+Request Format:
+  {
+    "email": "string"
+  }
+Response Status:
+  200 OK (Success)
+  400 BAD_REQUEST (Email missing or user not found)
+  403 FORBIDDEN (User not admin, or admin exists and you're not authenticated)
+  500 INTERNAL_SERVER_ERROR
+Response Format Success:
+  {
+    "message": "User promoted to ADMIN successfully",
+    "user": {
+      "userId": "string",
+      "email": "string",
+      "name": "string",
+      "phoneNumber": "string",
+      "address": "string",
+      "profileImageUrl": "string",
+      "roles": ["ADMIN"]
+    }
+  }
+
+---
+
+3.8 Promote User to Manager
+Endpoint: /api/auth/promote-to-manager
+Method: POST
+Authentication: Required (ADMIN only, JWT Token)
+Request Type: application/json
+Request Format:
+  {
+    "email": "string"
+  }
+Response Status:
+  200 OK (Success)
+  400 BAD_REQUEST (Email missing or user not found)
+  403 FORBIDDEN (User not admin)
+  500 INTERNAL_SERVER_ERROR
+Response Format Success:
+  {
+    "message": "User promoted to MANAGER successfully",
+    "user": {
+      "userId": "string",
+      "email": "string",
+      "name": "string",
+      "phoneNumber": "string",
+      "address": "string",
+      "profileImageUrl": "string",
+      "roles": ["MANAGER"]
+    }
+  }
+
+---
+
+3.9 Remove Role from User
+Endpoint: /api/auth/remove-role
+Method: POST
+Authentication: Required (ADMIN only, JWT Token)
+Request Type: application/json
+Request Format:
+  {
+    "email": "string",
+    "role": "ADMIN | MANAGER | USER"
+  }
+Response Status:
+  200 OK (Success)
+  400 BAD_REQUEST (Email/role missing or invalid role)
+  403 FORBIDDEN (User not admin)
+  500 INTERNAL_SERVER_ERROR
+Response Format Success:
+  {
+    "message": "Role removed successfully",
+    "user": {
+      "userId": "string",
+      "email": "string",
+      "name": "string",
+      "phoneNumber": "string",
+      "address": "string",
+      "profileImageUrl": "string",
+      "roles": ["USER"]
+    }
+  }
+
+
+================================================================================
+4. PRODUCT CONTROLLER (/api/products)
+================================================================================
+
+4.1 Create Product
+Endpoint: /api/products
+Method: POST
+Authentication: Required (ADMIN only, JWT Token)
+Request Type: multipart/form-data
+Request Format:
+  Form Data:
+    - name: string (required)
+    - description: string (required)
+    - price: number (required, e.g., 99.99)
+    - stockQuantity: integer (required)
+    - status: ACTIVE | INACTIVE (enum)
+    - categoryId: string (required, UUID)
+    - images: MultipartFile[] (required, multiple image files)
+Response Status:
+  201 CREATED (Success)
+  400 BAD_REQUEST (Validation failed or missing fields)
+  403 FORBIDDEN (Not admin)
+  500 INTERNAL_SERVER_ERROR
+Response Format Success:
+  {
+    "productId": "string",
+    "name": "string",
+    "description": "string",
+    "price": number,
+    "stockQuantity": integer,
+    "categoryId": "string",
+    "images": [
+      {
+        "imageId": "string",
+        "imageName": "string",
+        "type": "string",
+        "imageUrl": "string"
+      }
+    ],
+    "status": "ACTIVE"
+  }
+
+---
+
+4.2 Get All Products
+Endpoint: /api/products
+Method: GET
+Request Type: No request body
+Response Status:
+  200 OK (Success)
+  500 INTERNAL_SERVER_ERROR
+Response Format Success:
+  [
+    {
+      "productId": "string",
+      "name": "string",
+      "description": "string",
+      "price": number,
+      "stockQuantity": integer,
+      "categoryId": "string",
+      "images": [
+        {
+          "imageId": "string",
+          "imageName": "string",
+          "type": "string",
+          "imageUrl": "string"
+        }
+      ],
+      "status": "ACTIVE"
+    }
+  ]
+
+---
+
+4.3 Get Product by ID
+Endpoint: /api/products/{productId}
+Method: GET
+Path Parameters:
+  - productId: string (UUID)
+Request Type: No request body
+Response Status:
+  200 OK (Success)
+  404 NOT_FOUND (Product not found)
+Response Format Success:
+  {
+    "productId": "string",
+    "name": "string",
+    "description": "string",
+    "price": number,
+    "stockQuantity": integer,
+    "categoryId": "string",
+    "images": [
+      {
+        "imageId": "string",
+        "imageName": "string",
+        "type": "string",
+        "imageUrl": "string"
+      }
+    ],
+    "status": "ACTIVE"
+  }
+
+---
+
+4.4 Get Product Images
+Endpoint: /api/products/{productId}/images
+Method: GET
+Path Parameters:
+  - productId: string (UUID)
+Request Type: No request body
+Response Status:
+  200 OK (Success)
+  404 NOT_FOUND (Product not found)
+Response Format Success:
+  [
+    {
+      "imageId": "string",
+      "imageName": "string",
+      "type": "string",
+      "imageUrl": "string"
+    }
+  ]
+
+---
+
+4.5 Upload Product Images
+Endpoint: /api/products/{productId}/images
+Method: POST
+Authentication: Required (ADMIN only, JWT Token)
+Path Parameters:
+  - productId: string (UUID)
+Request Type: multipart/form-data
+Request Format:
+  Form Data:
+    - images: MultipartFile[] (required, minimum 1 image)
+Response Status:
+  200 OK (Success)
+  400 BAD_REQUEST (No images provided)
+  403 FORBIDDEN (Not admin)
+  404 NOT_FOUND (Product not found)
+  500 INTERNAL_SERVER_ERROR
+Response Format Success:
+  {
+    "message": "Images uploaded successfully"
+  }
+
+---
+
+4.6 Get Products by Category
+Endpoint: /api/products/category/{categoryId}
+Method: GET
+Path Parameters:
+  - categoryId: string (UUID)
+Request Type: No request body
+Response Status:
+  200 OK (Success)
+  500 INTERNAL_SERVER_ERROR
+Response Format Success:
+  [
+    {
+      "productId": "string",
+      "name": "string",
+      "description": "string",
+      "price": number,
+      "stockQuantity": integer,
+      "categoryId": "string",
+      "images": [...],
+      "status": "ACTIVE"
+    }
+  ]
+
+---
+
+4.7 Get Products by Status
+Endpoint: /api/products/status/{status}
+Method: GET
+Path Parameters:
+  - status: ACTIVE | INACTIVE
+Request Type: No request body
+Response Status:
+  200 OK (Success)
+  400 BAD_REQUEST (Invalid status)
+Response Format Success:
+  [
+    {
+      "productId": "string",
+      "name": "string",
+      "description": "string",
+      "price": number,
+      "stockQuantity": integer,
+      "categoryId": "string",
+      "images": [...],
+      "status": "ACTIVE"
+    }
+  ]
+
+---
+
+4.8 Update Product
+Endpoint: /api/products/{productId}
+Method: PUT
+Authentication: Required (ADMIN only, JWT Token)
+Path Parameters:
+  - productId: string (UUID)
+Request Type: application/json
+Request Format:
+  {
+    "name": "string (optional)",
+    "description": "string (optional)",
+    "price": number (optional),
+    "stockQuantity": integer (optional),
+    "status": "ACTIVE | INACTIVE (optional)",
+    "categoryId": "string (optional)"
+  }
+Response Status:
+  200 OK (Success)
+  400 BAD_REQUEST (Validation failed)
+  403 FORBIDDEN (Not admin)
+  404 NOT_FOUND (Product not found)
+Response Format Success:
+  {
+    "productId": "string",
+    "name": "string",
+    "description": "string",
+    "price": number,
+    "stockQuantity": integer,
+    "categoryId": "string",
+    "images": [...],
+    "status": "ACTIVE"
+  }
+
+---
+
+4.9 Delete Product
+Endpoint: /api/products/{productId}
+Method: DELETE
+Authentication: Required (ADMIN only, JWT Token)
+Path Parameters:
+  - productId: string (UUID)
+Request Type: No request body
+Response Status:
+  200 OK (Success)
+  403 FORBIDDEN (Not admin)
+  404 NOT_FOUND (Product not found)
+Response Format Success:
+  {
+    "message": "Product deleted successfully"
+  }
+
+
+================================================================================
+5. CATEGORY CONTROLLER (/api/categories)
+================================================================================
+
+5.1 Create Category
+Endpoint: /api/categories
+Method: POST
+Authentication: Required (ADMIN only, JWT Token)
+Request Type: application/json
+Request Format:
+  {
+    "name": "string (required)"
+  }
+Response Status:
+  201 CREATED (Success)
+  400 BAD_REQUEST (Validation failed)
+  403 FORBIDDEN (Not admin)
+Response Format Success:
+  {
+    "categoryId": "string",
+    "name": "string"
+  }
+
+---
+
+5.2 Get All Categories
+Endpoint: /api/categories
+Method: GET
+Request Type: No request body
+Response Status:
+  200 OK (Success)
+  500 INTERNAL_SERVER_ERROR
+Response Format Success:
+  [
+    {
+      "categoryId": "string",
+      "name": "string"
+    }
+  ]
+
+---
+
+5.3 Get Category by ID
+Endpoint: /api/categories/{categoryId}
+Method: GET
+Path Parameters:
+  - categoryId: string (UUID)
+Request Type: No request body
+Response Status:
+  200 OK (Success)
+  404 NOT_FOUND (Category not found)
+Response Format Success:
+  {
+    "categoryId": "string",
+    "name": "string"
+  }
+
+---
+
+5.4 Update Category
+Endpoint: /api/categories/{categoryId}
+Method: PUT
+Authentication: Required (ADMIN only, JWT Token)
+Path Parameters:
+  - categoryId: string (UUID)
+Request Type: application/json
+Request Format:
+  {
+    "name": "string (required)"
+  }
+Response Status:
+  200 OK (Success)
+  400 BAD_REQUEST (Validation failed)
+  403 FORBIDDEN (Not admin)
+  404 NOT_FOUND (Category not found)
+Response Format Success:
+  {
+    "categoryId": "string",
+    "name": "string"
+  }
+
+---
+
+5.5 Delete Category
+Endpoint: /api/categories/{categoryId}
+Method: DELETE
+Authentication: Required (ADMIN only, JWT Token)
+Path Parameters:
+  - categoryId: string (UUID)
+Request Type: No request body
+Response Status:
+  200 OK (Success)
+  403 FORBIDDEN (Not admin)
+  404 NOT_FOUND (Category not found)
+Response Format Success:
+  {
+    "message": "Category deleted successfully"
+  }
+
+
+================================================================================
+6. CART CONTROLLER (/api/cart)
+================================================================================
+
+6.1 Get Cart
+Endpoint: /api/cart
+Method: GET
+Authentication: Required (Authenticated user, JWT Token)
+Request Type: No request body
+Response Status:
+  200 OK (Success)
+  401 UNAUTHORIZED (Not authenticated)
+  500 INTERNAL_SERVER_ERROR
+Response Format Success:
+  {
+    "cartId": "string",
+    "userId": "string",
+    "items": [
+      {
+        "cartItemId": "string",
+        "productId": "string",
+        "quantity": integer,
+        "productName": "string",
+        "productPrice": number
+      }
+    ]
+  }
+
+---
+
+6.2 Add to Cart
+Endpoint: /api/cart/add
+Method: POST
+Authentication: Required (Authenticated user, JWT Token)
+Request Type: application/json
+Request Format:
+  {
+    "productId": "string (required)",
+    "quantity": integer (required, min 1)
+  }
+Response Status:
+  200 OK (Success)
+  400 BAD_REQUEST (Product not found or validation failed)
+  401 UNAUTHORIZED (Not authenticated)
+Response Format Success:
+  {
+    "message": "Product added to cart"
+  }
+
+---
+
+6.3 Remove from Cart
+Endpoint: /api/cart/remove/{productId}
+Method: DELETE
+Authentication: Required (Authenticated user, JWT Token)
+Path Parameters:
+  - productId: string (UUID)
+Request Type: No request body
+Response Status:
+  200 OK (Success)
+  400 BAD_REQUEST (Product not found)
+  401 UNAUTHORIZED (Not authenticated)
+Response Format Success:
+  {
+    "message": "Product removed from cart"
+  }
+
+---
+
+6.4 Update Cart Item Quantity
+Endpoint: /api/cart/item/{cartItemId}
+Method: PUT
+Authentication: Required (Authenticated user, JWT Token)
+Path Parameters:
+  - cartItemId: string (UUID)
+Request Type: application/json
+Request Format:
+  {
+    "quantity": integer (required, min 1)
+  }
+Response Status:
+  200 OK (Success)
+  400 BAD_REQUEST (Validation failed)
+  401 UNAUTHORIZED (Not authenticated)
+  403 FORBIDDEN (Cart item doesn't belong to user)
+Response Format Success:
+  {
+    "message": "Cart item updated"
+  }
+
+---
+
+6.5 Clear Cart
+Endpoint: /api/cart/clear
+Method: DELETE
+Authentication: Required (Authenticated user, JWT Token)
+Request Type: No request body
+Response Status:
+  200 OK (Success)
+  400 BAD_REQUEST (Cart operation failed)
+  401 UNAUTHORIZED (Not authenticated)
+Response Format Success:
+  {
+    "message": "Cart cleared"
+  }
+
+
+================================================================================
+7. ORDER CONTROLLER (/api/orders)
+================================================================================
+
+7.1 Create Order
+Endpoint: /api/orders
+Method: POST
+Authentication: Required (Authenticated user, JWT Token)
+Request Type: application/json
+Request Format:
+  {
+    "shippingAddress": "string (required)",
+    "phoneNumber": "string (required)"
+  }
+Response Status:
+  201 CREATED (Success)
+  400 BAD_REQUEST (Validation failed, no cart items, or insufficient stock)
+  401 UNAUTHORIZED (Not authenticated)
+Response Format Success:
+  {
+    "orderId": "string",
+    "userId": "string",
+    "status": "PENDING",
+    "items": [
+      {
+        "orderItemId": "string",
+        "productId": "string",
+        "quantity": integer,
+        "price": number,
+        "productName": "string"
+      }
+    ],
+    "subtotal": number,
+    "tax": number,
+    "shippingCost": number,
+    "totalPrice": number,
+    "shippingAddress": "string",
+    "phoneNumber": "string",
+    "createdAt": "timestamp",
+    "updatedAt": "timestamp",
+    "pricePaid": null
+  }
+
+---
+
+7.2 Get Order by ID
+Endpoint: /api/orders/{orderId}
+Method: GET
+Authentication: Required (JWT Token)
+Path Parameters:
+  - orderId: string (UUID)
+Request Type: No request body
+Response Status:
+  200 OK (Success)
+  401 UNAUTHORIZED (Not authenticated)
+  403 FORBIDDEN (User doesn't own this order and is not admin)
+  404 NOT_FOUND (Order not found)
+Response Format Success:
+  {
+    "orderId": "string",
+    "userId": "string",
+    "status": "PENDING | CONFIRMED | SHIPPED | DELIVERED | CANCELLED",
+    "items": [...],
+    "subtotal": number,
+    "tax": number,
+    "shippingCost": number,
+    "totalPrice": number,
+    "shippingAddress": "string",
+    "phoneNumber": "string",
+    "createdAt": "timestamp",
+    "updatedAt": "timestamp",
+    "pricePaid": number (or null)
+  }
+
+---
+
+7.3 Get User's Orders
+Endpoint: /api/orders
+Method: GET
+Authentication: Required (Authenticated user, JWT Token)
+Request Type: No request body
+Response Status:
+  200 OK (Success)
+  401 UNAUTHORIZED (Not authenticated)
+  500 INTERNAL_SERVER_ERROR
+Response Format Success:
+  [
+    {
+      "orderId": "string",
+      "userId": "string",
+      "status": "PENDING",
+      "items": [...],
+      "subtotal": number,
+      "tax": number,
+      "shippingCost": number,
+      "totalPrice": number,
+      "shippingAddress": "string",
+      "phoneNumber": "string",
+      "createdAt": "timestamp",
+      "updatedAt": "timestamp",
+      "pricePaid": null
+    }
+  ]
+
+---
+
+7.4 Get Orders by Status
+Endpoint: /api/orders/status/{status}
+Method: GET
+Authentication: Required (ADMIN or MANAGER, JWT Token)
+Path Parameters:
+  - status: PENDING | CONFIRMED | SHIPPED | DELIVERED | CANCELLED
+Request Type: No request body
+Response Status:
+  200 OK (Success)
+  400 BAD_REQUEST (Invalid status)
+  403 FORBIDDEN (Not admin or manager)
+Response Format Success:
+  [
+    {
+      "orderId": "string",
+      "userId": "string",
+      "status": "PENDING",
+      "items": [...],
+      "subtotal": number,
+      "tax": number,
+      "shippingCost": number,
+      "totalPrice": number,
+      "shippingAddress": "string",
+      "phoneNumber": "string",
+      "createdAt": "timestamp",
+      "updatedAt": "timestamp",
+      "pricePaid": null
+    }
+  ]
+
+---
+
+7.5 Update Order Status
+Endpoint: /api/orders/{id}/status
+Method: PUT
+Authentication: Required (ADMIN or MANAGER, JWT Token)
+Path Parameters:
+  - id: UUID
+Request Type: application/json
+Request Format:
+  {
+    "status": "PENDING | CONFIRMED | SHIPPED | DELIVERED | CANCELLED (required)"
+  }
+Response Status:
+  200 OK (Success)
+  400 BAD_REQUEST (Invalid status or missing status)
+  403 FORBIDDEN (Not admin or manager)
+Response Format Success:
+  {
+    "orderId": "string",
+    "userId": "string",
+    "status": "CONFIRMED",
+    "items": [...],
+    "subtotal": number,
+    "tax": number,
+    "shippingCost": number,
+    "totalPrice": number,
+    "shippingAddress": "string",
+    "phoneNumber": "string",
+    "createdAt": "timestamp",
+    "updatedAt": "timestamp",
+    "pricePaid": number
+  }
+
+---
+
+7.6 Delete Order
+Endpoint: /api/orders/{orderId}
+Method: DELETE
+Authentication: Required (ADMIN or MANAGER, JWT Token)
+Path Parameters:
+  - orderId: string (UUID)
+Request Type: No request body
+Response Status:
+  200 OK (Success)
+  403 FORBIDDEN (Not admin or manager)
+  404 NOT_FOUND (Order not found)
+Response Format Success:
+  {
+    "message": "Order deleted successfully"
+  }
+
+---
+
+7.7 Cancel Order
+Endpoint: /api/orders/{orderId}/cancel
+Method: PUT
+Authentication: Required (Authenticated user, JWT Token)
+Path Parameters:
+  - orderId: string (UUID)
+Request Type: No request body
+Response Status:
+  200 OK (Success)
+  400 BAD_REQUEST (Order cannot be cancelled)
+  401 UNAUTHORIZED (Not authenticated)
+  403 FORBIDDEN (User doesn't own this order)
+  500 INTERNAL_SERVER_ERROR
+Response Format Success:
+  {
+    "message": "Order cancelled successfully",
+    "order": {
+      "orderId": "string",
+      "userId": "string",
+      "status": "CANCELLED",
+      "items": [...],
+      "subtotal": number,
+      "tax": number,
+      "shippingCost": number,
+      "totalPrice": number,
+      "shippingAddress": "string",
+      "phoneNumber": "string",
+      "createdAt": "timestamp",
+      "updatedAt": "timestamp",
+      "pricePaid": null
+    }
+  }
+
+
+================================================================================
+8. PAYMENT ORDER CONTROLLER (/api/payment-orders)
+================================================================================
+
+8.1 Initiate Payment
+Endpoint: /api/payment-orders/initiate
+Method: POST
+Authentication: Required (Authenticated user, JWT Token)
+Request Type: application/json
+Request Format:
+  {
+    "orderId": "string (required, UUID)",
+    "email": "string (required, email format)",
+    "phoneNumber": "string (required)"
+  }
+Response Status:
+  200 OK (Success)
+  400 BAD_REQUEST (Validation failed or order not found)
+  401 UNAUTHORIZED (Not authenticated)
+  403 FORBIDDEN (User doesn't own this order)
+Response Format Success:
+  {
+    "message": "Payment initiated successfully",
+    "data": {
+      "razorpayOrderId": "string",
+      "razorpayApiKey": "string",
+      "amount": number (in paise, e.g., 17990 for 179.90),
+      "currency": "INR",
+      "paymentOrderId": "string",
+      "username": "string",
+      "email": "string",
+      "phoneNumber": "string"
+    }
+  }
+
+---
+
+8.2 Verify Payment
+Endpoint: /api/payment-orders/verify-payment
+Method: POST
+Request Type: application/json
+Request Format:
+  {
+    "razorpayOrderId": "string (required)",
+    "razorpayPaymentId": "string (required)",
+    "razorpaySignature": "string (required, HMAC-SHA256)"
+  }
+Response Status:
+  200 OK (Success)
+  400 BAD_REQUEST (Payment verification failed or fraud detected)
+Response Format Success:
+  {
+    "message": "Payment verified successfully!",
+    "paymentOrderId": "string",
+    "status": "PAID",
+    "amount": number
+  }
+Response Format Error (Fraud):
+  {
+    "error": "Payment verification failed - Fraud detected!"
+  }
+
+---
+
+8.3 Payment Failed
+Endpoint: /api/payment-orders/payment-failed
+Method: POST
+Request Type: application/x-www-form-urlencoded
+Request Format:
+  Query Parameters:
+    - razorpayOrderId: string (required)
+    - errorReason: string (optional)
+Response Status:
+  200 OK (Success)
+  400 BAD_REQUEST (Order not found or invalid request)
+Response Format Success:
+  {
+    "message": "Payment marked as failed",
+    "status": "FAILED"
+  }
+
+
+================================================================================
+9. REVIEW CONTROLLER (/api/reviews)
+================================================================================
+
+9.1 Create Review
+Endpoint: /api/reviews
+Method: POST
+Authentication: Required (Authenticated user, JWT Token)
+Request Type: application/json
+Request Format:
+  {
+    "productId": "string (required, UUID)",
+    "rating": integer (required, 1-5),
+    "comment": "string (required)"
+  }
+Response Status:
+  201 CREATED (Success)
+  400 BAD_REQUEST (Validation failed or product not found)
+  401 UNAUTHORIZED (Not authenticated)
+Response Format Success:
+  {
+    "reviewId": "string",
+    "userId": "string",
+    "productId": "string",
+    "rating": integer,
+    "comment": "string",
+    "createdAt": "timestamp"
+  }
+
+---
+
+9.2 Get Reviews for Product
+Endpoint: /api/reviews/product/{productId}
+Method: GET
+Path Parameters:
+  - productId: UUID
+Request Type: No request body
+Response Status:
+  200 OK (Success)
+  500 INTERNAL_SERVER_ERROR
+Response Format Success:
+  [
+    {
+      "reviewId": "string",
+      "userId": "string",
+      "productId": "string",
+      "rating": integer,
+      "comment": "string",
+      "createdAt": "timestamp"
+    }
+  ]
+
+---
+
+9.3 Get Reviews by User
+Endpoint: /api/reviews/user/{userId}
+Method: GET
+Path Parameters:
+  - userId: string
+Request Type: No request body
+Response Status:
+  200 OK (Success)
+  500 INTERNAL_SERVER_ERROR
+Response Format Success:
+  [
+    {
+      "reviewId": "string",
+      "userId": "string",
+      "productId": "string",
+      "rating": integer,
+      "comment": "string",
+      "createdAt": "timestamp"
+    }
+  ]
+
+---
+
+9.4 Get Review by ID
+Endpoint: /api/reviews/{id}
+Method: GET
+Path Parameters:
+  - id: UUID
+Request Type: No request body
+Response Status:
+  200 OK (Success)
+  404 NOT_FOUND (Review not found)
+Response Format Success:
+  {
+    "reviewId": "string",
+    "userId": "string",
+    "productId": "string",
+    "rating": integer,
+    "comment": "string",
+    "createdAt": "timestamp"
+  }
+
+---
+
+9.5 Update Review
+Endpoint: /api/reviews/{id}
+Method: PUT
+Authentication: Required (Authenticated user, JWT Token)
+Path Parameters:
+  - id: UUID
+Request Type: application/json
+Request Format:
+  {
+    "rating": integer (required, 1-5),
+    "comment": "string (required)"
+  }
+Response Status:
+  200 OK (Success)
+  400 BAD_REQUEST (Validation failed)
+  401 UNAUTHORIZED (Not authenticated)
+  404 NOT_FOUND (Review not found)
+Response Format Success:
+  {
+    "reviewId": "string",
+    "userId": "string",
+    "productId": "string",
+    "rating": integer,
+    "comment": "string",
+    "createdAt": "timestamp"
+  }
+
+---
+
+9.6 Delete Review
+Endpoint: /api/reviews/{id}
+Method: DELETE
+Authentication: Required (Authenticated user, JWT Token)
+Path Parameters:
+  - id: UUID
+Request Type: No request body
+Response Status:
+  200 OK (Success)
+  401 UNAUTHORIZED (Not authenticated)
+  404 NOT_FOUND (Review not found)
+Response Format Success:
+  {
+    "message": "Review deleted successfully"
+  }
+
+
+================================================================================
+10. WISHLIST CONTROLLER (/api/wishlist)
+================================================================================
+
+10.1 Get Wishlist
+Endpoint: /api/wishlist
+Method: GET
+Authentication: Required (Authenticated user, JWT Token)
+Request Type: No request body
+Response Status:
+  200 OK (Success)
+  401 UNAUTHORIZED (Not authenticated)
+  404 NOT_FOUND (Wishlist not found)
+Response Format Success:
+  {
+    "wishlistId": "string",
+    "userId": "string",
+    "productIds": ["string", "string"],
+    "createdAt": "timestamp"
+  }
+
+---
+
+10.2 Add to Wishlist
+Endpoint: /api/wishlist/add/{productId}
+Method: POST
+Authentication: Required (Authenticated user, JWT Token)
+Path Parameters:
+  - productId: string (UUID)
+Request Type: No request body
+Response Status:
+  200 OK (Success)
+  400 BAD_REQUEST (Product not found)
+  401 UNAUTHORIZED (Not authenticated)
+Response Format Success:
+  {
+    "message": "Product added to wishlist"
+  }
+
+---
+
+10.3 Remove from Wishlist
+Endpoint: /api/wishlist/remove/{productId}
+Method: DELETE
+Authentication: Required (Authenticated user, JWT Token)
+Path Parameters:
+  - productId: string (UUID)
+Request Type: No request body
+Response Status:
+  200 OK (Success)
+  400 BAD_REQUEST (Product not found)
+  401 UNAUTHORIZED (Not authenticated)
+Response Format Success:
+  {
+    "message": "Product removed from wishlist"
+  }
+
+---
+
+10.4 Clear Wishlist
+Endpoint: /api/wishlist/clear
+Method: DELETE
+Authentication: Required (Authenticated user, JWT Token)
+Request Type: No request body
+Response Status:
+  200 OK (Success)
+  401 UNAUTHORIZED (Not authenticated)
+Response Format Success:
+  {
+    "message": "Wishlist cleared"
+  }
+
+
+================================================================================
+11. DISCOUNT CONTROLLER (/api/discounts)
+================================================================================
+
+11.1 Create Discount
+Endpoint: /api/discounts
+Method: POST
+Authentication: Required (ADMIN only, JWT Token)
+Request Type: application/json
+Request Format:
+  {
+    "code": "string (required, unique)",
+    "percentage": number (required, 0-100),
+    "expiryDate": "date (required, YYYY-MM-DD)"
+  }
+Response Status:
+  201 CREATED (Success)
+  400 BAD_REQUEST (Validation failed)
+  403 FORBIDDEN (Not admin)
+Response Format Success:
+  {
+    "discountId": "string",
+    "code": "string",
+    "percentage": number,
+    "expiryDate": "date",
+    "isActive": true
+  }
+
+---
+
+11.2 Get All Discounts
+Endpoint: /api/discounts
+Method: GET
+Request Type: No request body
+Response Status:
+  200 OK (Success)
+  500 INTERNAL_SERVER_ERROR
+Response Format Success:
+  [
+    {
+      "discountId": "string",
+      "code": "string",
+      "percentage": number,
+      "expiryDate": "date",
+      "isActive": boolean
+    }
+  ]
+
+---
+
+11.3 Get Discount by Code
+Endpoint: /api/discounts/{code}
+Method: GET
+Path Parameters:
+  - code: string
+Request Type: No request body
+Response Status:
+  200 OK (Success)
+  404 NOT_FOUND (Discount not found)
+Response Format Success:
+  {
+    "discountId": "string",
+    "code": "string",
+    "percentage": number,
+    "expiryDate": "date",
+    "isActive": boolean
+  }
+
+---
+
+11.4 Apply Discount
+Endpoint: /api/discounts/apply
+Method: POST
+Request Type: application/json
+Request Format:
+  {
+    "code": "string (required)",
+    "price": number (required)
+  }
+Response Status:
+  200 OK (Success)
+  400 BAD_REQUEST (Invalid code or discount expired)
+Response Format Success:
+  {
+    "originalPrice": number,
+    "discountedPrice": number
+  }
+
+---
+
+11.5 Update Discount
+Endpoint: /api/discounts/{id}
+Method: PUT
+Authentication: Required (ADMIN only, JWT Token)
+Path Parameters:
+  - id: UUID
+Request Type: application/json
+Request Format:
+  {
+    "percentage": number (required, 0-100),
+    "expiryDate": "date (required, YYYY-MM-DD)",
+    "isActive": boolean (required)
+  }
+Response Status:
+  200 OK (Success)
+  400 BAD_REQUEST (Validation failed)
+  403 FORBIDDEN (Not admin)
+  404 NOT_FOUND (Discount not found)
+Response Format Success:
+  {
+    "discountId": "string",
+    "code": "string",
+    "percentage": number,
+    "expiryDate": "date",
+    "isActive": boolean
+  }
+
+---
+
+11.6 Delete Discount
+Endpoint: /api/discounts/{id}
+Method: DELETE
+Authentication: Required (ADMIN only, JWT Token)
+Path Parameters:
+  - id: UUID
+Request Type: No request body
+Response Status:
+  200 OK (Success)
+  403 FORBIDDEN (Not admin)
+  404 NOT_FOUND (Discount not found)
+Response Format Success:
+  {
+    "message": "Discount deleted successfully"
+  }
+
+
+================================================================================
+12. NOTIFICATION CONTROLLER (/api/notifications)
+================================================================================
+
+12.1 Get User Notifications
+Endpoint: /api/notifications
+Method: GET
+Authentication: Required (Authenticated user, JWT Token)
+Request Type: No request body
+Response Status:
+  200 OK (Success)
+  401 UNAUTHORIZED (Not authenticated)
+  500 INTERNAL_SERVER_ERROR
+Response Format Success:
+  [
+    {
+      "notificationId": "string",
+      "userId": "string",
+      "message": "string",
+      "title": "string",
+      "isRead": boolean,
+      "createdAt": "timestamp"
+    }
+  ]
+
+---
+
+12.2 Get Unread Notifications
+Endpoint: /api/notifications/unread
+Method: GET
+Authentication: Required (Authenticated user, JWT Token)
+Request Type: No request body
+Response Status:
+  200 OK (Success)
+  401 UNAUTHORIZED (Not authenticated)
+  500 INTERNAL_SERVER_ERROR
+Response Format Success:
+  [
+    {
+      "notificationId": "string",
+      "userId": "string",
+      "message": "string",
+      "title": "string",
+      "isRead": false,
+      "createdAt": "timestamp"
+    }
+  ]
+
+---
+
+12.3 Get Notification by ID
+Endpoint: /api/notifications/{id}
+Method: GET
+Path Parameters:
+  - id: UUID
+Request Type: No request body
+Response Status:
+  200 OK (Success)
+  404 NOT_FOUND (Notification not found)
+Response Format Success:
+  {
+    "notificationId": "string",
+    "userId": "string",
+    "message": "string",
+    "title": "string",
+    "isRead": boolean,
+    "createdAt": "timestamp"
+  }
+
+---
+
+12.4 Mark Notification as Read
+Endpoint: /api/notifications/{id}/read
+Method: PUT
+Path Parameters:
+  - id: UUID
+Request Type: No request body
+Response Status:
+  200 OK (Success)
+  404 NOT_FOUND (Notification not found)
+Response Format Success:
+  {
+    "notificationId": "string",
+    "userId": "string",
+    "message": "string",
+    "title": "string",
+    "isRead": true,
+    "createdAt": "timestamp"
+  }
+
+---
+
+12.5 Delete Notification
+Endpoint: /api/notifications/{id}
+Method: DELETE
+Path Parameters:
+  - id: UUID
+Request Type: No request body
+Response Status:
+  200 OK (Success)
+  404 NOT_FOUND (Notification not found)
+Response Format Success:
+  {
+    "message": "Notification deleted successfully"
+  }
+
+---
+
+12.6 Delete All User Notifications
+Endpoint: /api/notifications
+Method: DELETE
+Authentication: Required (Authenticated user, JWT Token)
+Request Type: No request body
+Response Status:
+  200 OK (Success)
+  401 UNAUTHORIZED (Not authenticated)
+  500 INTERNAL_SERVER_ERROR
+Response Format Success:
+  {
+    "message": "All notifications deleted"
+  }
+
+
+================================================================================
+AUTHENTICATION
+================================================================================
+
+Token-based Authentication: JWT (JSON Web Token)
+
+For authenticated endpoints, include the JWT token in the Authorization header:
+  Authorization: Bearer <jwt_token>
+
+The JWT token is obtained from:
+  1. Login endpoint (/api/auth/login)
+  2. Registration endpoint (/api/auth/register)
+  3. OAuth endpoints (Google login)
+
+Token Expiration: Check the token's exp claim for expiration time
+Refresh: Contact the login/register endpoints to get a new token
+
+
+================================================================================
+ERROR RESPONSES
+================================================================================
+
+Common Error Response Format:
+  {
+    "error": "string",
+    "message": "string (optional)",
+    "status": number (optional)
+  }
+
+HTTP Status Codes:
+  200 OK - Request successful
+  201 CREATED - Resource created successfully
+  400 BAD_REQUEST - Invalid request or validation failed
+  401 UNAUTHORIZED - Authentication required or failed
+  403 FORBIDDEN - User doesn't have permission
+  404 NOT_FOUND - Resource not found
+  429 TOO_MANY_REQUESTS - Rate limit exceeded (login/register)
+  500 INTERNAL_SERVER_ERROR - Server error
+  503 SERVICE_UNAVAILABLE - Service temporarily unavailable
+
+
+================================================================================
+IMPORTANT NOTES
+================================================================================
+
+1. Currency: All prices are in INR (Indian Rupees)
+   Symbol: ₹
+
+2. Payment Calculations:
+   - Tax: 10% of subtotal
+   - Shipping: ₹5.00 (flat rate)
+   - Total Price Formula: (subtotal + tax + shipping)
+   
+3. Razorpay Integration:
+   - Amount sent to Razorpay must be in paise (₹1 = 100 paise)
+   - Example: ₹179.90 = 17990 paise
+   
+4. Date Format: ISO 8601 (YYYY-MM-DD)
+   Timestamp Format: ISO 8601 with timezone (2024-01-15T10:30:45Z)
+
+5. UUID Format: Standard UUID format (e.g., 550e8400-e29b-41d4-a716-446655440000)
+
+6. Image Uploads:
+   - Stored in Supabase Storage
+   - Returns URL in response
+   - Supported formats: JPG, PNG, WEBP, GIF
+   - Max file size: Check server configuration
+
+7. Rate Limiting:
+   - Login attempts: Max 5 failed attempts before account lock
+   - Registration: Rate limited to prevent spam
+   
+8. Order Stock Validation:
+   - Stock is verified at order creation time
+   - Stock is deducted when order is created
+   - Stock is returned when order is cancelled
+
+9. Payment Status Workflow:
+   PENDING → PAID → (After order creation) → Order status updates
+
+10. Order Status Workflow:
+    PENDING → CONFIRMED → SHIPPED → DELIVERED
+    Any status → CANCELLED (if allowed)
+
+================================================================================
+END OF API ENDPOINTS REFERENCE
+================================================================================

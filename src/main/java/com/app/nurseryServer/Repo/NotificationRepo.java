@@ -1,0 +1,22 @@
+package com.app.nurseryServer.Repo;
+
+import com.app.nurseryServer.model.Notification;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+@Repository
+public interface NotificationRepo extends JpaRepository<Notification, UUID> {
+    Optional<Notification> findByNotificationId(String notificationId);
+    
+    @Query("SELECT n FROM Notification n WHERE n.user.userId = :userId")
+    List<Notification> findByUserId(@Param("userId") String userId);
+    
+    @Query("SELECT n FROM Notification n WHERE n.user.userId = :userId AND n.isRead = false")
+    List<Notification> findByUserIdAndIsReadFalse(@Param("userId") String userId);
+}
