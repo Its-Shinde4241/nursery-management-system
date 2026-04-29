@@ -22,6 +22,8 @@ public record OrderResponse(
         // ✅ Cancellation tracking fields
         LocalDateTime cancelledAt,
         BigDecimal refundAmount,
-        String cancellationReason
+        String cancellationReason,
+        LocalDateTime createdAt,
+        LocalDateTime updatedAt
 ) {
 }

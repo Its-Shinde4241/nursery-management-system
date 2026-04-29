@@ -81,11 +81,14 @@ public class UserService implements UserDetailsService {
                 user.getName(),
                 user.getEmail(),
                 user.getProfileImageUrl(),
-                user.getGoogleId(),
-                user.getAuthProvider(),
+                user.getPhoneNumber(),
+                user.getAddress(),
+                user.getDob(),
+                user.getGender(),
+                user.getRoles(),
                 user.getCreatedAt(),
-                user.getUpdatedAt(),
-                user.getRoles());
+                user.getUpdatedAt()
+        );
     }
 
     // Check if any admin users exist
@@ -124,7 +127,7 @@ public class UserService implements UserDetailsService {
     public User removeRole(String email, Role role) {
         User user = userRepo.findByEmail(email)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found with email: " + email));
-        
+
         Set<Role> roles = new HashSet<>(user.getRoles());
         roles.remove(role);
         // Ensure user always has at least CUSTOMER role
@@ -133,7 +136,7 @@ public class UserService implements UserDetailsService {
         }
         user.setRoles(roles);
         user.setUpdatedAt(LocalDateTime.now());
-        
+
         return userRepo.save(user);
     }
 

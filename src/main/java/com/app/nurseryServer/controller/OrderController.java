@@ -13,7 +13,6 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.stream.Collectors;
 
 @RestController
@@ -92,10 +91,22 @@ public class OrderController {
         }
     }
 
-    @PutMapping("/{id}/status")
+    @GetMapping("/all")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    public ResponseEntity<?> getAllOrders() {
+        try {
+            List<Order> orders = orderService.getAllOrders();
+            return ResponseEntity.ok(orders.stream().map(orderService::toOrderResponse).collect(Collectors.toList()));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    @PutMapping("/{orderId}/status")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<?> updateOrderStatus(
-            @PathVariable UUID id,
+            @PathVariable String orderId,
             @Valid @RequestBody OrderStatusUpdateRequest request) {
         try {
             String statusStr = request.status();
@@ -103,7 +114,7 @@ public class OrderController {
                 return ResponseEntity.badRequest().body(Map.of("error", "Status is required"));
             }
             OrderStatus status = OrderStatus.valueOf(statusStr.toUpperCase());
-            Order updatedOrder = orderService.updateOrderStatus(id, status);
+            Order updatedOrder = orderService.updateOrderStatus(orderId, status);
             return ResponseEntity.ok(orderService.toOrderResponse(updatedOrder));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("error", "Invalid order status"));

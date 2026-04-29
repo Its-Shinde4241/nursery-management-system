@@ -26,6 +26,8 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
+import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -48,7 +50,7 @@ public class AuthController {
     private final RateLimiter rateLimiter;
 
     AuthController(UserService userService, JwtService jwtService, AuthenticationManager authenticationManager,
-            FileStorageService fileStorageService, PasswordEncoder passwordEncoder, RateLimiter rateLimiter) {
+                   FileStorageService fileStorageService, PasswordEncoder passwordEncoder, RateLimiter rateLimiter) {
         this.userService = userService;
         this.jwtService = jwtService;
         this.authenticationManager = authenticationManager;
@@ -174,16 +176,40 @@ public class AuthController {
     @PostMapping("/complete-oauth-profile")
     public ResponseEntity<?> completeOAuthProfile(
             @RequestBody OAuthProfileCompletion request,
-            @AuthenticationPrincipal MyUserDetails userDetails) {
+            Authentication authentication) {
+        
+        // ✅ Handle both JWT and OAuth2 authentication (same logic as /me)
+        if (authentication == null || !authentication.isAuthenticated()) {
+            logger.warn("Unauthorized attempt to complete OAuth profile");
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("error", "User not authenticated"));
+        }
 
-        if (userDetails == null) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("User not authenticated");
+        User user = null;
+        Object principal = authentication.getPrincipal();
+
+        // Handle JWT authentication (MyUserDetails)
+        if (principal instanceof MyUserDetails myUserDetails) {
+            user = myUserDetails.getUser();
+        }
+        // Handle OAuth2/OIDC authentication
+        else if (principal instanceof OidcUser oidcUser) {
+            String email = oidcUser.getEmail();
+            user = userService.findByEmail(email)
+                    .orElseThrow(() -> new RuntimeException("User not found"));
+        } else if (principal instanceof OAuth2User oauth2User) {
+            String email = oauth2User.getAttribute("email");
+            user = userService.findByEmail(email)
+                    .orElseThrow(() -> new RuntimeException("User not found"));
+        }
+
+        if (user == null) {
+            logger.error("Could not extract user from authentication");
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("error", "User not found"));
         }
 
         try {
-            User user = userService.findByEmail(userDetails.getUsername())
-                    .orElseThrow(() -> new RuntimeException("User not found"));
-
             // Update phone number and address
             user.setPhoneNumber(request.phoneNumber());
             user.setAddress(request.address());
@@ -194,9 +220,11 @@ public class AuthController {
             response.put("message", "Profile completed successfully");
             response.put("user", userService.getUserResponse(updatedUser));
 
+            logger.info("OAuth profile completed for user: {}", user.getUserId());
             return ResponseEntity.ok(response);
 
         } catch (Exception e) {
+            logger.error("Error completing OAuth profile: {}", e.getMessage());
             Map<String, Object> response = new HashMap<>();
             response.put("error", e.getMessage());
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
@@ -210,6 +238,7 @@ public class AuthController {
             @AuthenticationPrincipal MyUserDetails userDetails) {
 
         if (userDetails == null) {
+            logger.warn("Unauthorized attempt to update user");
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("User not authenticated");
         }
 
@@ -250,7 +279,6 @@ public class AuthController {
                 logger.debug("Uploading profile image for user: {}", user.getUserId());
                 String imageUrl = fileStorageService.storeProfileImage(profileImage, user.getUserId());
                 logger.debug("Profile image saved with URL: {}", imageUrl);
-
                 user.setProfileImageUrl(imageUrl);
             }
 
@@ -262,13 +290,16 @@ public class AuthController {
             response.put("message", "User updated successfully");
             response.put("user", updatedUserResponse);
 
+            logger.info("User {} updated successfully", user.getUserId());
             return ResponseEntity.ok(response);
 
         } catch (IllegalArgumentException e) {
+            logger.error("Invalid argument while updating user: {}", e.getMessage());
             Map<String, Object> response = new HashMap<>();
             response.put("error", e.getMessage());
             return ResponseEntity.badRequest().body(response);
         } catch (Exception e) {
+            logger.error("Error updating user: {}", e.getMessage());
             Map<String, Object> response = new HashMap<>();
             response.put("error", e.getMessage());
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -287,8 +318,28 @@ public class AuthController {
                     .body(Map.of("authenticated", false));
         }
 
-        MyUserDetails principal = (MyUserDetails) authentication.getPrincipal();
-        User user = principal.getUser();
+        Object principal = authentication.getPrincipal();
+        User user = null;
+
+        // Handle JWT authentication (MyUserDetails)
+        if (principal instanceof MyUserDetails myUserDetails) {
+            user = myUserDetails.getUser();
+        }
+        // Handle OAuth2/OIDC authentication
+        else if (principal instanceof OidcUser oidcUser) {
+            String email = oidcUser.getEmail();
+            user = userService.findByEmail(email)
+                    .orElseThrow(() -> new RuntimeException("User not found"));
+        } else if (principal instanceof OAuth2User oauth2User) {
+            String email = oauth2User.getAttribute("email");
+            user = userService.findByEmail(email)
+                    .orElseThrow(() -> new RuntimeException("User not found"));
+        }
+
+        if (user == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("authenticated", false));
+        }
 
         return ResponseEntity.ok(
                 Map.of(
@@ -317,7 +368,7 @@ public class AuthController {
                         .body(Map.of("error", "Only ADMIN users can promote other users to ADMIN"));
             }
 
-            if (hasAdmin && userDetails != null) {
+            if (hasAdmin) {
                 User currentUser = userDetails.getUser();
                 if (!currentUser.getRoles().contains(Role.ADMIN)) {
                     return ResponseEntity.status(HttpStatus.FORBIDDEN)

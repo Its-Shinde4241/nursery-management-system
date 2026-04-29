@@ -37,8 +37,8 @@ public class OrderService {
     private static final BigDecimal SHIPPING_COST = new BigDecimal("5.00"); // $5 flat
 
     public OrderService(OrderRepo orderRepo, OrderItemRepo orderItemRepo, ProductService productService,
-            DiscountService discountService, PaymentOrderService paymentOrderService,
-            NotificationService notificationService) {
+                        DiscountService discountService, PaymentOrderService paymentOrderService,
+                        NotificationService notificationService) {
         this.orderRepo = orderRepo;
         this.orderItemRepo = orderItemRepo;
         this.productService = productService;
@@ -113,6 +113,10 @@ public class OrderService {
         return orderRepo.save(order);
     }
 
+    public List<Order> getAllOrders() {
+        return orderRepo.findAll();
+    }
+
     // ✅ Helper: Calculate subtotal
     private BigDecimal calculateSubtotal(List<OrderItem> items) {
         return items.stream()
@@ -176,8 +180,11 @@ public class OrderService {
     }
 
     // ✅ Update order status
-    public Order updateOrderStatus(UUID orderId, OrderStatus status) {
-        Order order = getOrderById(orderId);
+    public Order updateOrderStatus(String orderId, OrderStatus status) {
+        Order order = getOrderByOrderId(orderId);
+        if (order.getStatus() == OrderStatus.CANCELLED) {
+            return order;
+        }
         order.setStatus(status);
         return orderRepo.save(order);
     }
@@ -271,23 +278,22 @@ public class OrderService {
             System.err.println("Warning: Failed to send notification: " + e.getMessage());
         }
 
-        // ========== STEP 8: Return cancelled order ==========
         return cancelledOrder;
     }
 
-    // ✅ Add order item
-    public void addOrderItem(UUID orderId, OrderItem item) {
-        Order order = getOrderById(orderId);
+    //  Add order item
+    public void addOrderItem(String orderId, OrderItem item) {
+        Order order = getOrderByOrderId(orderId);
         item.setOrder(order);
         orderItemRepo.save(item);
     }
 
-    // ✅ Get order items
+    //  Get order items
     public List<OrderItem> getOrderItems(UUID orderId) {
         return orderItemRepo.findByOrderId(orderId);
     }
 
-    // ✅ Delete order
+    //  Delete order
     public void deleteOrder(String orderId) {
         if (!orderRepo.existsOrderByOrderId(orderId)) {
             throw new RuntimeException("Order not found");
@@ -322,6 +328,9 @@ public class OrderService {
                 // ✅ Include cancellation tracking fields
                 order.getCancelledAt(),
                 order.getRefundAmount(),
-                order.getCancellationReason());
+                order.getCancellationReason(),
+                order.getCreatedAt(),
+                order.getUpdatedAt()
+        );
     }
 }

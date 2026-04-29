@@ -7,9 +7,11 @@ public record UserResponse(
         String name,
         String email,
         String profileImageUrl,
-        String googleId,
-        AuthProvider authProvider,
+        String phoneNumber,
+        String address,
+        java.util.Date dob,
+        String gender,
+        java.util.Set<Role> roles,
         LocalDateTime createdAt,
-        LocalDateTime updatedAt,
-        java.util.Set<Role> roles) {
+        LocalDateTime updatedAt) {
 }

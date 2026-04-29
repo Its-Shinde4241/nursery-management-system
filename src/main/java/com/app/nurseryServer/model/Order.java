@@ -1,9 +1,12 @@
 package com.app.nurseryServer.model;
 
 import com.app.nurseryServer.dto.OrderStatus;
+import com.fasterxml.jackson.annotation.JsonBackReference;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.UpdateTimestamp;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -25,8 +28,10 @@ public class Order {
     @Column(nullable = false, unique = true, updatable = false)
     private String orderId;
 
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", nullable = false)
+    @JsonBackReference
     private User user;
 
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
@@ -52,7 +57,7 @@ public class Order {
     @Column(nullable = false)
     private BigDecimal totalPrice;  // Final total: subtotal - discount + tax + shipping
 
-    @Column(nullable = true)
+    @Column()
     private BigDecimal pricePaid;
 
     @Column(name = "booking_date", nullable = false)
@@ -61,24 +66,37 @@ public class Order {
     @Column(columnDefinition = "TEXT", nullable = false)
     private String address;
 
-    @Column(name = "delivery_date", nullable = true)
+    @Column(name = "delivery_date")
     private LocalDateTime deliveryDate;
 
     // ✅ Cancellation tracking for real-world auditing
-    @Column(name = "cancelled_at", nullable = true)
+    @Column(name = "cancelled_at")
     private LocalDateTime cancelledAt;
 
-    @Column(name = "refund_amount", nullable = true)
+    @Column(name = "refund_amount")
     private BigDecimal refundAmount;
 
-    @Column(name = "cancellation_reason", nullable = true, length = 500)
+    @Column(name = "cancellation_reason", length = 500)
     private String cancellationReason;
+
+    @CreationTimestamp
+    @Column(name = "created_at", updatable = false)
+    private LocalDateTime createdAt;
+
+    @UpdateTimestamp
+    @Column(name = "updated_at")
+    private LocalDateTime updatedAt;
 
     @PrePersist
     public void generateOrderId() {
         if (this.orderId == null) {
             this.orderId = UUID.randomUUID().toString();
         }
+    }
+
+    @PreUpdate
+    public void updateTimestamp() {
+        // @UpdateTimestamp handles this automatically
     }
 
     public Order(UUID id) {
