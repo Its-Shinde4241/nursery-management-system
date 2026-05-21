@@ -50,10 +50,8 @@ public class CartController {
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> addToCart(
             @Valid @RequestBody AddToCartRequest request,
-            @AuthenticationPrincipal MyUserDetails userDetails) {
-        if (userDetails == null) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("User not authenticated");
-        }
+            @AuthenticationPrincipal MyUserDetails userDetails
+    ) {
         try {
             // Fetch product by productId to verify it exists (surrogate key lookup)
             productService.getProductByProductId(request.productId());

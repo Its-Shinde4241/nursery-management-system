@@ -1,6 +1,7 @@
 package com.app.nurseryServer.controller;
 
 import com.app.nurseryServer.Service.OrderService;
+import com.app.nurseryServer.Service.PaymentOrderService;
 import com.app.nurseryServer.dto.*;
 import com.app.nurseryServer.model.Order;
 import com.app.nurseryServer.model.MyUserDetails;
@@ -20,27 +21,14 @@ import java.util.stream.Collectors;
 public class OrderController {
 
     private final OrderService orderService;
+    private final PaymentOrderService paymentOrderService;
 
-    public OrderController(OrderService orderService) {
+    public OrderController(OrderService orderService, PaymentOrderService paymentOrderService) {
         this.orderService = orderService;
+        this.paymentOrderService = paymentOrderService;
     }
 
-    // ✅ Controller: Only handles request/response, logic in service
-    @PostMapping
-    public ResponseEntity<?> createOrder(
-            @Valid @RequestBody OrderCreateRequest request,
-            @AuthenticationPrincipal MyUserDetails userDetails) {
-        if (userDetails == null) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("User not authenticated");
-        }
-        try {
-            // ✅ Service handles all business logic
-            Order createdOrder = orderService.createOrder(userDetails.getUser(), request);
-            return ResponseEntity.status(HttpStatus.CREATED).body(orderService.toOrderResponse(createdOrder));
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
-        }
-    }
+    // orders created after payment succeeds
 
     @GetMapping("/{orderId}")
     public ResponseEntity<?> getOrderByOrderId(
@@ -144,6 +132,8 @@ public class OrderController {
         }
         try {
             Order cancelledOrder = orderService.cancelOrder(orderId, userDetails.getUser().getUserId());
+            // Process refunds in payment service (breaks circular dependency)
+            paymentOrderService.refundPaymentsForOrder(cancelledOrder.getId());
             return ResponseEntity.ok(Map.of(
                     "message", "Order cancelled successfully",
                     "order", orderService.toOrderResponse(cancelledOrder)

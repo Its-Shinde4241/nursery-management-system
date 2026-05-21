@@ -69,7 +69,7 @@ public class Order {
     @Column(name = "delivery_date")
     private LocalDateTime deliveryDate;
 
-    // ✅ Cancellation tracking for real-world auditing
+    // Cancellation tracking for real-world auditing
     @Column(name = "cancelled_at")
     private LocalDateTime cancelledAt;
 

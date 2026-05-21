@@ -10,6 +10,6 @@ public record OrderCreateRequest(
         @NotBlank(message = "Delivery address is required")
         String address,
         
-        String discountCode  // Optional promotional/discount code
+        String discountCode
 ) {
 }

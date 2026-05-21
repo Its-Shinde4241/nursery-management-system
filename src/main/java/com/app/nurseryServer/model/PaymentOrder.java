@@ -44,7 +44,7 @@ public class PaymentOrder {
     private String mobileNumber;
 
     @OneToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "order_id", nullable = true)
+    @JoinColumn(name = "order_id")
     private Order order;
 
     @CreationTimestamp

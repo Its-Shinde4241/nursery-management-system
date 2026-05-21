@@ -235,16 +235,40 @@ public class AuthController {
     public ResponseEntity<?> updateUser(
             @RequestPart(value = "data", required = false) UpdateRequest updateRequest,
             @RequestPart(value = "profileImage", required = false) MultipartFile profileImage,
-            @AuthenticationPrincipal MyUserDetails userDetails) {
-
-        if (userDetails == null) {
-            logger.warn("Unauthorized attempt to update user");
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("User not authenticated");
-        }
+            Authentication authentication) {
 
         try {
-            User user = userService.findByEmail(userDetails.getUsername())
-                    .orElseThrow(() -> new RuntimeException("User not found"));
+            // Handle both JWT and OAuth2 authentication
+            if (authentication == null || !authentication.isAuthenticated()) {
+                logger.warn("Unauthorized attempt to update user");
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                        .body(Map.of("error", "User not authenticated"));
+            }
+
+            User user = null;
+            Object principal = authentication.getPrincipal();
+
+            // Handle JWT authentication (MyUserDetails)
+            if (principal instanceof MyUserDetails myUserDetails) {
+                user = userService.findByEmail(myUserDetails.getUsername())
+                        .orElseThrow(() -> new RuntimeException("User not found"));
+            }
+            // Handle OAuth2/OIDC authentication
+            else if (principal instanceof OidcUser oidcUser) {
+                String email = oidcUser.getEmail();
+                user = userService.findByEmail(email)
+                        .orElseThrow(() -> new RuntimeException("User not found"));
+            } else if (principal instanceof OAuth2User oauth2User) {
+                String email = oauth2User.getAttribute("email");
+                user = userService.findByEmail(email)
+                        .orElseThrow(() -> new RuntimeException("User not found"));
+            }
+
+            if (user == null) {
+                logger.error("Could not extract user from authentication");
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                        .body(Map.of("error", "User not found"));
+            }
 
             // Update fields if provided
             if (updateRequest != null) {

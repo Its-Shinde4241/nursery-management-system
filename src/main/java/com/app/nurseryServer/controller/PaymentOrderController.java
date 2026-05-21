@@ -1,10 +1,8 @@
 package com.app.nurseryServer.controller;
 
 import com.app.nurseryServer.Service.PaymentOrderService;
-import com.app.nurseryServer.Service.OrderService;
 import com.app.nurseryServer.dto.*;
 import com.app.nurseryServer.model.PaymentOrder;
-import com.app.nurseryServer.model.Order;
 import com.app.nurseryServer.model.MyUserDetails;
 import com.app.nurseryServer.config.RazorpayConfig;
 import org.springframework.http.HttpStatus;
@@ -19,19 +17,16 @@ import java.util.Map;
 public class PaymentOrderController {
 
     private final PaymentOrderService paymentOrderService;
-    private final OrderService orderService;
     private final RazorpayConfig razorpayConfig;
 
     public PaymentOrderController(
             PaymentOrderService paymentOrderService,
-            OrderService orderService,
             RazorpayConfig razorpayConfig) {
         this.paymentOrderService = paymentOrderService;
-        this.orderService = orderService;
         this.razorpayConfig = razorpayConfig;
     }
 
-    // Create Razorpay order when customer clicks Pay Now
+    // Initiate payment (NO order created yet)
     @PostMapping("/initiate")
     public ResponseEntity<?> initiatePayment(
             @RequestBody PaymentInitiateRequest request,
@@ -42,37 +37,27 @@ public class PaymentOrderController {
         }
 
         try {
-            Order order = orderService.getOrderByOrderId(request.orderId());
+            OrderCreateRequest orderRequest = new OrderCreateRequest(
+                    request.items(),
+                    request.address(),
+                    request.discountCode()
+            );
+            
+            PaymentOrder paymentOrder = paymentOrderService.initiatePayment(
+                    userDetails.getUser(),
+                    orderRequest,
+                    request
+            );
 
-            // Verify user owns this order
-            if (!order.getUser().getUserId().equals(userDetails.getUser().getUserId())) {
-                return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                        .body(Map.of("error", "You don't have access to this order"));
-            }
-
-            // Create payment record in database
-            PaymentOrder paymentOrder = new PaymentOrder();
-            paymentOrder.setAmount(order.getTotalPrice());
-            paymentOrder.setCurrency("INR");
-            paymentOrder.setUsername(userDetails.getUser().getName());
-            paymentOrder.setEmail(request.email());
-            paymentOrder.setMobileNumber(request.phoneNumber());
-            paymentOrder.setReceipt(order.getOrderId());
-            paymentOrder.setOrder(order);
-
-            // Send to Razorpay and get order ID
-            PaymentOrder savedPaymentOrder = paymentOrderService.initiatePayment(paymentOrder);
-
-            // Return payment details for frontend modal
             PaymentInitiateResponse response = new PaymentInitiateResponse(
-                    savedPaymentOrder.getRazorpayOrderId(),
+                    paymentOrder.getRazorpayOrderId(),
                     razorpayConfig.getKeyId(),
-                    savedPaymentOrder.getAmount(),
-                    savedPaymentOrder.getCurrency(),
-                    savedPaymentOrder.getPaymentOrderId(),
-                    savedPaymentOrder.getUsername(),
-                    savedPaymentOrder.getEmail(),
-                    savedPaymentOrder.getMobileNumber()
+                    paymentOrder.getAmount(),
+                    paymentOrder.getCurrency(),
+                    paymentOrder.getPaymentOrderId(),
+                    paymentOrder.getUsername(),
+                    paymentOrder.getEmail(),
+                    paymentOrder.getMobileNumber()
             );
 
             return ResponseEntity.ok(Map.of(
@@ -86,36 +71,60 @@ public class PaymentOrderController {
         }
     }
 
-    // Verify payment signature and mark as PAID
+    // Verify payment and create order
     @PostMapping("/verify-payment")
     public ResponseEntity<?> verifyPayment(
-            @RequestBody PaymentVerificationRequest request) {
+            @RequestBody PaymentVerificationRequest request,
+            @AuthenticationPrincipal MyUserDetails userDetails) {
+        if (userDetails == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("error", "User not authenticated"));
+        }
+        
         try {
-            // Verify signature (fraud protection) and update status to PAID
+            if (request.items() == null || request.items().isEmpty()) {
+                return ResponseEntity.badRequest()
+                        .body(Map.of("error", "Cart items are required for order creation"));
+            }
+            
+            // Reconstruct OrderCreateRequest from verification request
+            OrderCreateRequest orderRequest = new OrderCreateRequest(
+                    request.items(),
+                    request.address(),
+                    request.discountCode()
+            );
+            
+            // Verify payment signature and create order
             PaymentOrder paymentOrder = paymentOrderService.verifyAndCompletePayment(
                     request.razorpayOrderId(),
                     request.razorpayPaymentId(),
-                    request.razorpaySignature()
+                    request.razorpaySignature(),
+                    userDetails.getUser(),
+                    orderRequest
             );
 
             return ResponseEntity.ok(Map.of(
-                    "message", "Payment verified successfully!",
+                    "message", "Payment verified and order created successfully!",
+                    "orderId", paymentOrder.getOrder().getOrderId(),
                     "paymentOrderId", paymentOrder.getPaymentOrderId(),
                     "status", paymentOrder.getStatus().toString(),
                     "amount", paymentOrder.getAmount()
             ));
 
         } catch (RuntimeException e) {
-            if (e.getMessage().contains("FRAUD")) {
+            if (e.getMessage() != null && e.getMessage().contains("FRAUD")) {
                 return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                         .body(Map.of("error", "Payment verification failed - Fraud detected!"));
             }
             return ResponseEntity.badRequest()
                     .body(Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("error", "Payment processing failed: " + e.getMessage()));
         }
     }
 
-    // Handle payment failure (user cancelled or payment declined)
+    // Handle payment failure
     @PostMapping("/payment-failed")
     public ResponseEntity<?> paymentFailed(
             @RequestParam String razorpayOrderId,
