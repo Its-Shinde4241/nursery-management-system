@@ -30,7 +30,7 @@ public class DiscountController {
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<?> createDiscount(@Valid @RequestBody DiscountCreateRequest request) {
         try {
-            // ✅ Service handles validation of percentage and expiry date
+            //   Service handles validation of percentage and expiry date
             Discount discount = discountService.createDiscountWithValidation(request.code(), request.percentage(), request.expiryDate());
             return ResponseEntity.status(HttpStatus.CREATED).body(toDiscountResponse(discount));
         } catch (Exception e) {
@@ -76,7 +76,7 @@ public class DiscountController {
             @PathVariable UUID id,
             @Valid @RequestBody DiscountUpdateRequest request) {
         try {
-            // ✅ Service handles validation of percentage and expiry date
+            //   Service handles validation of percentage and expiry date
             Discount discount = discountService.updateDiscountWithValidation(id, request.percentage(), request.expiryDate(), request.isActive());
             return ResponseEntity.ok(toDiscountResponse(discount));
         } catch (Exception e) {

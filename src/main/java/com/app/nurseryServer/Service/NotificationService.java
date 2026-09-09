@@ -3,6 +3,8 @@ package com.app.nurseryServer.Service;
 import com.app.nurseryServer.Repo.NotificationRepo;
 import com.app.nurseryServer.model.Notification;
 import com.app.nurseryServer.model.User;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import jakarta.transaction.Transactional;
 
@@ -28,8 +30,8 @@ public class NotificationService {
         notificationRepo.save(notification);
     }
 
-    public List<Notification> getUserNotifications(String userId) {
-        return notificationRepo.findByUserId(userId);
+    public Page<Notification> getUserNotifications(String userId, Pageable pageable) {
+        return notificationRepo.findByUserId(userId, pageable);
     }
 
     public List<Notification> getUnreadNotifications(String userId) {
@@ -60,7 +62,6 @@ public class NotificationService {
     }
 
     public void deleteUserNotifications(String userId) {
-        List<Notification> notifications = getUserNotifications(userId);
-        notificationRepo.deleteAll(notifications);
+        notificationRepo.deleteByUserId(userId);
     }
 }

@@ -19,6 +19,8 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
+import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional
@@ -85,16 +87,16 @@ public class UserService implements UserDetailsService {
                 user.getAddress(),
                 user.getDob(),
                 user.getGender(),
-                user.getRoles(),
+                user.getRoles() == null ? Set.of(Role.CUSTOMER) : user.getRoles(),
                 user.getCreatedAt(),
                 user.getUpdatedAt()
         );
     }
 
-    // Check if any admin users exist
-    public boolean hasAdminUsers() {
+    public List<UserResponse> getAllUserResponses() {
         return userRepo.findAll().stream()
-                .anyMatch(user -> user.getRoles().contains(Role.ADMIN));
+                .map(this::getUserResponse)
+                .collect(Collectors.toList());
     }
 
     // Promote user to ADMIN role

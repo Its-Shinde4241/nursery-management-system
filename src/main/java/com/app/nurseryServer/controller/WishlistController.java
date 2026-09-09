@@ -20,11 +20,9 @@ import java.util.stream.Collectors;
 public class WishlistController {
 
     private final WishlistService wishlistService;
-    private final ProductService productService;
 
-    public WishlistController(WishlistService wishlistService, ProductService productService) {
+    public WishlistController(WishlistService wishlistService) {
         this.wishlistService = wishlistService;
-        this.productService = productService;
     }
 
     @GetMapping
@@ -50,8 +48,7 @@ public class WishlistController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("User not authenticated");
         }
         try {
-            // ✅ Service handles product validation and wishlist addition
-            wishlistService.addToWishlistWithValidation(userDetails.getUser().getUserId(), productId);
+            wishlistService.addToWishlist(userDetails.getUser().getUserId(), productId);
             return ResponseEntity.ok(Map.of("message", "Product added to wishlist"));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
@@ -67,8 +64,7 @@ public class WishlistController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("User not authenticated");
         }
         try {
-            // ✅ Service handles product validation and wishlist removal
-            wishlistService.removeFromWishlistWithValidation(userDetails.getUser().getUserId(), productId);
+            wishlistService.removeFromWishlist(userDetails.getUser().getUserId(), productId);
             return ResponseEntity.ok(Map.of("message", "Product removed from wishlist"));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));

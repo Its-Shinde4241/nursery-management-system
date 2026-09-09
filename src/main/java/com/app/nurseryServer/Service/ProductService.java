@@ -8,6 +8,8 @@ import com.app.nurseryServer.dto.ProductUpdateRequest;
 import com.app.nurseryServer.model.Product;
 import com.app.nurseryServer.model.ProductImage;
 import com.app.nurseryServer.model.Category;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 import jakarta.transaction.Transactional;
@@ -71,8 +73,8 @@ public class ProductService {
     }
 
 
-    public List<Product> getAllProducts() {
-        return productRepo.findAll();
+    public Page<Product> getAllProducts(Pageable pageable) {
+        return productRepo.findAll(pageable);
     }
 
     public Product getProductById(UUID id) {
@@ -85,12 +87,13 @@ public class ProductService {
                 .orElseThrow(() -> new RuntimeException("Product not found: " + productId));
     }
 
-    public List<Product> getProductsByCategory(UUID categoryId) {
-        return productRepo.findByCategoryId(categoryId);
+    public Page<Product> getProductsByCategory(String categoryId, Pageable pageable) {
+        validateCategory(categoryId);
+        return productRepo.findProductsByCategory(categoryRepo.findByCategoryId(categoryId).orElse(null), pageable);
     }
 
-    public List<Product> getProductsByStatus(ProductStatus status) {
-        return productRepo.findByStatus(status);
+    public Page<Product> getProductsByStatus(ProductStatus status, Pageable pageable) {
+        return productRepo.findByStatus(status, pageable);
     }
 
     // Update product with full validation and enum conversion
@@ -150,6 +153,11 @@ public class ProductService {
             productImage.setProduct(product);
             productImageRepo.save(productImage);
         }
+    }
+
+    public void deleteProductImages(List<String> publicImageUrls) throws IOException {
+        fileStorageService.deleteFiles(publicImageUrls);
+        productImageRepo.deleteByImageUrlIn(publicImageUrls);
     }
 
     public List<ProductImage> getProductImages(UUID productId) {

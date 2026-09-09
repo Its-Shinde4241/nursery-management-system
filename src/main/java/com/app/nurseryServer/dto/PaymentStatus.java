@@ -6,5 +6,6 @@ public enum PaymentStatus {
     FAILED,
     REFUNDED,
     ADVANCE_PAID,
-    CREATED
+    CREATED,
+    EXPIRED
 }

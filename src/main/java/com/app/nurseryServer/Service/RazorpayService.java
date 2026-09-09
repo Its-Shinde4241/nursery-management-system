@@ -95,6 +95,28 @@ public class RazorpayService {
     }
 
     /**
+     * Verifies that an event was sent by Razorpay, using the webhook-specific
+     * secret configured in the Razorpay dashboard.
+     */
+    public boolean verifyWebhookSignature(String payload, String signature) {
+        if (signature == null || signature.isBlank()
+                || razorpayConfig.getWebhookSecret() == null
+                || razorpayConfig.getWebhookSecret().isBlank()) {
+            return false;
+        }
+
+        try {
+            return Utils.verifyWebhookSignature(
+                    payload,
+                    signature,
+                    razorpayConfig.getWebhookSecret()
+            );
+        } catch (RazorpayException e) {
+            return false;
+        }
+    }
+
+    /**
      * Get Payment Details from Razorpay
      * Fetch full payment details (confirmation, method, etc.)
      */

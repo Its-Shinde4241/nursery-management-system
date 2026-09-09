@@ -1,22 +1,29 @@
 package com.app.nurseryServer.Service;
 
 import com.app.nurseryServer.Repo.OrderRepo;
-import com.app.nurseryServer.Repo.OrderItemRepo;
 import com.app.nurseryServer.Repo.ProductRepo;
 import com.app.nurseryServer.dto.OrderCreateRequest;
 import com.app.nurseryServer.dto.OrderItemResponse;
 import com.app.nurseryServer.dto.OrderResponse;
 import com.app.nurseryServer.dto.OrderStatus;
+import com.app.nurseryServer.dto.CheckoutItemSnapshot;
+import com.app.nurseryServer.dto.CheckoutSnapshot;
 import com.app.nurseryServer.model.Order;
 import com.app.nurseryServer.model.OrderItem;
 import com.app.nurseryServer.model.Product;
 import com.app.nurseryServer.model.User;
+import com.app.nurseryServer.model.PaymentOrder;
+import com.app.nurseryServer.Repo.PaymentOrderRepo;
 import org.springframework.stereotype.Service;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import jakarta.transaction.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -25,134 +32,131 @@ import java.util.stream.Collectors;
 public class OrderService {
 
     private final OrderRepo orderRepo;
-    private final OrderItemRepo orderItemRepo;
     private final ProductService productService;
     private final DiscountService discountService;
     private final NotificationService notificationService;
     private final ProductRepo productRepo;
+    private final PaymentOrderRepo paymentOrderRepo;
     private static final BigDecimal TAX_RATE = new BigDecimal("0.10");
     private static final BigDecimal SHIPPING_COST = new BigDecimal("5.00");
 
-    public OrderService(OrderRepo orderRepo, OrderItemRepo orderItemRepo, ProductService productService,
+    public OrderService(OrderRepo orderRepo, ProductService productService,
                         DiscountService discountService,
-                        NotificationService notificationService, ProductRepo productRepo) {
+                        NotificationService notificationService, ProductRepo productRepo,
+                        PaymentOrderRepo paymentOrderRepo) {
         this.orderRepo = orderRepo;
-        this.orderItemRepo = orderItemRepo;
         this.productService = productService;
         this.discountService = discountService;
         this.notificationService = notificationService;
         this.productRepo = productRepo;
+        this.paymentOrderRepo = paymentOrderRepo;
     }
 
-    // Create order after payment succeeds, decreases stock
-    public Order createOrderAfterPayment(User user, OrderCreateRequest request) {
+    /**
+     * Captures server-calculated checkout data and deducts it from available
+     * inventory before the customer is sent to the payment gateway.
+     */
+    public CheckoutSnapshot reserveStockAndCreateSnapshot(OrderCreateRequest request) {
+        Map<String, Integer> quantitiesByProductId = new LinkedHashMap<>();
+        for (var item : request.items()) {
+            quantitiesByProductId.merge(item.productId(), item.quantity(), Integer::sum);
+        }
+
+        List<CheckoutItemSnapshot> items = quantitiesByProductId.entrySet().stream()
+                .map(entry -> {
+                    Product product = productService.getProductByProductId(entry.getKey());
+                    int quantity = entry.getValue();
+                    if (product.getStockQuantity() < quantity) {
+                        throw new RuntimeException("Insufficient stock for product: " + entry.getKey());
+                    }
+
+                    product.setStockQuantity(product.getStockQuantity() - quantity);
+                    // Flush before contacting Razorpay so optimistic-lock
+                    // conflicts are detected before an external payment order exists.
+                    productRepo.saveAndFlush(product);
+
+                    return new CheckoutItemSnapshot(
+                            product.getId(),
+                            product.getProductId(),
+                            product.getName(),
+                            product.getPrice(),
+                            quantity
+                    );
+                })
+                .collect(Collectors.toList());
+
+        BigDecimal subtotal = items.stream()
+                .map(item -> item.unitPrice().multiply(BigDecimal.valueOf(item.quantity())))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal discountAmount = applyDiscount(request.discountCode(), subtotal);
+        BigDecimal taxAmount = calculateTax(subtotal, discountAmount);
+        BigDecimal shippingCost = SHIPPING_COST;
+        BigDecimal totalPrice = subtotal
+                .subtract(discountAmount)
+                .add(taxAmount)
+                .add(shippingCost)
+                .setScale(2, java.math.RoundingMode.HALF_UP);
+
+        return new CheckoutSnapshot(
+                items,
+                request.address(),
+                request.discountCode(),
+                subtotal.setScale(2, java.math.RoundingMode.HALF_UP),
+                discountAmount.setScale(2, java.math.RoundingMode.HALF_UP),
+                taxAmount,
+                shippingCost,
+                totalPrice
+        );
+    }
+
+    /** Creates a final order from the immutable, pre-payment checkout state. */
+    public Order createOrderFromPaidCheckout(User user, CheckoutSnapshot snapshot) {
         Order order = new Order();
         order.setUser(user);
-        order.setAddress(request.address());
+        order.setAddress(snapshot.address());
         order.setStatus(OrderStatus.CONFIRMED);
         order.setBookingDate(LocalDateTime.now());
 
-        List<OrderItem> items = request.items().stream()
-                .map(itemRequest -> {
-                    Product product = productService.getProductByProductId(itemRequest.productId());
-                    if (product == null) {
-                        throw new RuntimeException("Product not found: " + itemRequest.productId());
-                    }
-                    if (product.getStockQuantity() < itemRequest.quantity()) {
-                        throw new RuntimeException("Insufficient stock for product: " + itemRequest.productId());
-                    }
-                    product.setStockQuantity(product.getStockQuantity() - itemRequest.quantity());
-                    productRepo.save(product);
-                    
+        List<OrderItem> items = snapshot.items().stream()
+                .map(itemSnapshot -> {
+                    Product product = productRepo.findById(itemSnapshot.productDatabaseId())
+                            .orElseThrow(() -> new RuntimeException(
+                                    "Product is no longer available: " + itemSnapshot.productId()));
                     OrderItem item = new OrderItem();
                     item.setProduct(product);
-                    item.setQuantity(itemRequest.quantity());
-                    item.setPrice(product.getPrice());
+                    item.setQuantity(itemSnapshot.quantity());
+                    item.setPrice(itemSnapshot.unitPrice());
                     item.setOrder(order);
                     return item;
                 })
                 .collect(Collectors.toList());
 
         order.setItems(items);
-        
-        BigDecimal subtotal = calculateSubtotal(items);
-        BigDecimal discountAmount = applyDiscount(request.discountCode(), subtotal);
-        BigDecimal taxAmount = calculateTax(subtotal, discountAmount);
-        BigDecimal shippingCost = SHIPPING_COST;
-        BigDecimal totalPrice = subtotal
-                .subtract(discountAmount)
-                .add(taxAmount)
-                .add(shippingCost)
-                .setScale(2, java.math.RoundingMode.HALF_UP);
-
-        order.setSubtotal(subtotal.setScale(2, java.math.RoundingMode.HALF_UP));
-        order.setDiscountAmount(discountAmount.setScale(2, java.math.RoundingMode.HALF_UP));
-        order.setTaxAmount(taxAmount);
-        order.setShippingCost(shippingCost);
-        order.setTotalPrice(totalPrice);
+        order.setSubtotal(snapshot.subtotal());
+        order.setDiscountAmount(snapshot.discountAmount());
+        order.setTaxAmount(snapshot.taxAmount());
+        order.setShippingCost(snapshot.shippingCost());
+        order.setTotalPrice(snapshot.totalPrice());
 
         return orderRepo.save(order);
     }
 
-    // Calculate amounts without persisting (for payment initiation)
-    public Order calculateOrderAmounts(OrderCreateRequest request) {
-        Order order = new Order();
-        order.setAddress(request.address());
-        order.setStatus(OrderStatus.PENDING);
-        order.setBookingDate(LocalDateTime.now());
-
-        List<OrderItem> items = request.items().stream()
-                .map(itemRequest -> {
-                    Product product = productService.getProductByProductId(itemRequest.productId());
-                    if (product == null) {
-                        throw new RuntimeException("Product not found: " + itemRequest.productId());
-                    }
-                    if (product.getStockQuantity() < itemRequest.quantity()) {
-                        throw new RuntimeException("Insufficient stock for product: " + itemRequest.productId());
-                    }
-                    OrderItem item = new OrderItem();
-                    item.setProduct(product);
-                    item.setQuantity(itemRequest.quantity());
-                    item.setPrice(product.getPrice());
-                    return item;
-                })
-                .collect(Collectors.toList());
-
-        order.setItems(items);
-        
-        BigDecimal subtotal = calculateSubtotal(items);
-        BigDecimal discountAmount = applyDiscount(request.discountCode(), subtotal);
-        BigDecimal taxAmount = calculateTax(subtotal, discountAmount);
-        BigDecimal shippingCost = SHIPPING_COST;
-        BigDecimal totalPrice = subtotal
-                .subtract(discountAmount)
-                .add(taxAmount)
-                .add(shippingCost)
-                .setScale(2, java.math.RoundingMode.HALF_UP);
-
-        order.setSubtotal(subtotal.setScale(2, java.math.RoundingMode.HALF_UP));
-        order.setDiscountAmount(discountAmount.setScale(2, java.math.RoundingMode.HALF_UP));
-        order.setTaxAmount(taxAmount);
-        order.setShippingCost(shippingCost);
-        order.setTotalPrice(totalPrice);
-
-        return order;
+    /** Releases inventory for a failed or expired payment attempt. */
+    public void releaseReservedStock(CheckoutSnapshot snapshot) {
+        for (CheckoutItemSnapshot item : snapshot.items()) {
+            Product product = productRepo.findById(item.productDatabaseId())
+                    .orElseThrow(() -> new RuntimeException(
+                            "Cannot release stock for missing product: " + item.productId()));
+            product.setStockQuantity(product.getStockQuantity() + item.quantity());
+            productRepo.save(product);
+        }
     }
 
-    public List<Order> getAllOrders() {
-        return orderRepo.findAll();
+
+    public Page<Order> getAllOrders(Pageable pageable) {
+        return orderRepo.findAll(pageable);
     }
 
-    public Order getOrderById(UUID id) {
-        return orderRepo.findById(id)
-                .orElseThrow(() -> new RuntimeException("Order not found with id: " + id));
-    }
-
-    private BigDecimal calculateSubtotal(List<OrderItem> items) {
-        return items.stream()
-                .map(item -> item.getPrice().multiply(BigDecimal.valueOf(item.getQuantity())))
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-    }
 
     private BigDecimal applyDiscount(String discountCode, BigDecimal subtotal) {
         BigDecimal discountAmount = BigDecimal.ZERO;
@@ -178,18 +182,18 @@ public class OrderService {
 
 
     public Order getOrderByOrderId(String orderId) {
-        return orderRepo.findByOrderId(orderId)
+        return orderRepo.findDetailedByOrderId(orderId)
                 .orElseThrow(() -> new RuntimeException("Order not found: " + orderId));
     }
 
 
 
-    public List<Order> getUserOrders(String userId) {
-        return orderRepo.findByUserId(userId);
+    public Page<Order> getUserOrders(String userId, Pageable pageable) {
+        return orderRepo.findByUserId(userId, pageable);
     }
 
-    public List<Order> getOrdersByStatus(OrderStatus status) {
-        return orderRepo.findByStatus(status);
+    public Page<Order> getOrdersByStatus(OrderStatus status, Pageable pageable) {
+        return orderRepo.findByStatus(status, pageable);
     }
 
     public Order updateOrderStatus(String orderId, OrderStatus status) {
@@ -256,9 +260,6 @@ public class OrderService {
         return cancelledOrder;
     }
 
-    public List<OrderItem> getOrderItems(UUID orderId) {
-        return orderItemRepo.findByOrderId(orderId);
-    }
 
     public void deleteOrder(String orderId) {
         if (!orderRepo.existsOrderByOrderId(orderId)) {
@@ -268,6 +269,7 @@ public class OrderService {
     }
 
     public OrderResponse toOrderResponse(Order order) {
+        PaymentOrder paymentOrder = getPaymentOrderForOrder(order);
         List<OrderItemResponse> itemResponses = order.getItems().stream()
                 .map(item -> new OrderItemResponse(
                         item.getOrderItemId(),
@@ -280,6 +282,16 @@ public class OrderService {
         return new OrderResponse(
                 order.getOrderId(),
                 order.getUser().getUserId(),
+                order.getUser().getName(),
+                order.getUser().getEmail(),
+                order.getUser().getPhoneNumber(),
+                paymentOrder == null ? null : paymentOrder.getPaymentOrderId(),
+                paymentOrder == null ? null : paymentOrder.getRazorpayOrderId(),
+                paymentOrder == null ? null : paymentOrder.getRazorpayPaymentId(),
+                paymentOrder == null ? null : paymentOrder.getStatus(),
+                paymentOrder == null ? null : paymentOrder.getCurrency(),
+                paymentOrder == null ? null : paymentOrder.getCreatedAt(),
+                paymentOrder == null ? null : paymentOrder.getExpiresAt(),
                 itemResponses,
                 order.getStatus(),
                 order.getSubtotal(),
@@ -297,5 +309,21 @@ public class OrderService {
                 order.getCreatedAt(),
                 order.getUpdatedAt()
         );
+    }
+
+    private PaymentOrder getPaymentOrderForOrder(Order order) {
+        PaymentOrder linkedPaymentOrder = order.getPaymentOrder();
+        if (linkedPaymentOrder != null) {
+            return linkedPaymentOrder;
+        }
+
+        // Resolve the public surrogate orderId to the Order UUID before following
+        // the payment relationship. Receipt lookup preserves compatibility with
+        // older paid orders created before the entity relation was populated.
+        Order persistedOrder = orderRepo.findByOrderId(order.getOrderId())
+                .orElseThrow(() -> new RuntimeException("Order not found: " + order.getOrderId()));
+        UUID internalOrderId = persistedOrder.getId();
+        return paymentOrderRepo.findByOrder_Id(internalOrderId)
+                .orElseGet(() -> paymentOrderRepo.findByReceipt(persistedOrder.getOrderId()).orElse(null));
     }
 }

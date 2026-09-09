@@ -1,11 +1,14 @@
 package com.app.nurseryServer.config;
 
+import com.app.nurseryServer.Service.AuthCookieService;
 import com.app.nurseryServer.Service.JwtService;
 import com.app.nurseryServer.Service.UserService;
 import com.app.nurseryServer.model.User;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseCookie;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.security.oauth2.core.user.OAuth2User;
@@ -13,18 +16,22 @@ import org.springframework.security.web.authentication.AuthenticationSuccessHand
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
+import java.time.Duration;
 
 @Component
 public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
     private final UserService userService;
     private final JwtService jwtService;
+    private final AuthCookieService authCookieService;
+
 
     @Value("${app.frontend.url:http://localhost:5173}")
     private String frontendUrl;
 
-    public OAuth2SuccessHandler(UserService userService, JwtService jwtService) {
+    public OAuth2SuccessHandler(UserService userService, JwtService jwtService, AuthCookieService authCookieService) {
         this.userService = userService;
         this.jwtService = jwtService;
+        this.authCookieService = authCookieService;
     }
 
     @Override
@@ -54,8 +61,12 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
 
         String jwt = jwtService.generateToken(user);
 
-//  Redirect to dedicated OAuth callback page
-        String redirectUrl = frontendUrl + "/oauth-callback?token=" + jwt;
-        response.sendRedirect(redirectUrl);
+
+        authCookieService.addAccessToken(response,jwt);
+
+        response.sendRedirect(
+                "https://your-frontend.com/oauth-callback"
+        );
+
     }
 }

@@ -19,7 +19,7 @@ public class DiscountService {
         this.discountRepo = discountRepo;
     }
 
-    // ✅ Create discount with validation
+    //   Create discount with validation
     public Discount createDiscountWithValidation(String code, Double percentage, LocalDate expiryDate) {
         // Validate percentage
         if (percentage == null || percentage <= 0 || percentage > 100) {
@@ -76,7 +76,7 @@ public class DiscountService {
         return price - (price * discount.getDiscountPercentage() / 100);
     }
 
-    // ✅ Update discount with validation
+    //   Update discount with validation
     public Discount updateDiscountWithValidation(UUID id, Double percentage, LocalDate expiryDate, Boolean isActive) {
         Discount discount = discountRepo.findById(id)
                 .orElseThrow(() -> new RuntimeException("Discount not found"));

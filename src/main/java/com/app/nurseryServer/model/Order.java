@@ -34,6 +34,11 @@ public class Order {
     @JsonBackReference
     private User user;
 
+    @OneToOne(mappedBy = "order", fetch = FetchType.LAZY)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private PaymentOrder paymentOrder;
+
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
     @JsonManagedReference
     private List<OrderItem> items;

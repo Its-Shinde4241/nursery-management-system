@@ -13,4 +13,6 @@ public interface ProductImageRepo extends JpaRepository<ProductImage, UUID> {
     Optional<ProductImage> findByImageId(String imageId);
     List<ProductImage> findByProductId(UUID productId);
     void deleteByProductId(UUID productId);
+
+    void deleteByImageUrlIn(List<String> imageUrls);
 }

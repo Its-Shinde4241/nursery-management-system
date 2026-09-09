@@ -13,7 +13,8 @@ import java.util.UUID;
 @Repository
 public interface ReviewRepo extends JpaRepository<Review, UUID> {
     Optional<Review> findByReviewId(String reviewId);
-    List<Review> findByProductId(UUID productId);
+    @Query("SELECT r FROM Review r WHERE r.product.productId = :productId")
+    List<Review> findByProductProductId(@Param("productId") String productId);
     
     @Query("SELECT r FROM Review r WHERE r.user.userId = :userId")
     List<Review> findByUserId(@Param("userId") String userId);

@@ -15,6 +15,6 @@ public interface PaymentOrderRepo extends JpaRepository<PaymentOrder, UUID> {
     Optional<PaymentOrder> findByRazorpayOrderId(String razorpayOrderId);
     Optional<PaymentOrder> findByRazorpayPaymentId(String razorpayPaymentId);
     List<PaymentOrder> findByStatus(PaymentStatus status);
-    List<PaymentOrder> findByUsername(String username);
-    List<PaymentOrder> findByOrderId(UUID orderId);
+    Optional<PaymentOrder> findByOrder_Id(UUID orderId);
+    Optional<PaymentOrder> findByReceipt(String receipt);
 }

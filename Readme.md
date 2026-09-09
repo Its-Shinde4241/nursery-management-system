@@ -38,13 +38,13 @@ com.app.nurseryServer/
 ```
 
 ## Features
-- ✅ User registration with email validation
-- ✅ User login with JWT token generation
-- ✅ JWT-based authentication for secured endpoints
-- ✅ Token validation on every request
-- ✅ Email uniqueness enforcement
-- ✅ Password encoding (BCrypt)
-- ✅ Health check endpoint
+-   User registration with email validation
+-   User login with JWT token generation
+-   JWT-based authentication for secured endpoints
+-   Token validation on every request
+-   Email uniqueness enforcement
+-   Password encoding (BCrypt)
+-   Health check endpoint
 
 ## Prerequisites
 - JDK 21 or higher
@@ -189,7 +189,7 @@ private String email;
 
 This project uses **JJWT 0.12.6**. Important notes:
 
-#### ✅ Correct Usage (Current Implementation)
+####   Correct Usage (Current Implementation)
 
 **Token Generation:**
 ```java

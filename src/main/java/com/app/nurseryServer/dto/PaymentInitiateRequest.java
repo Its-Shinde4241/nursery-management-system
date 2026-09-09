@@ -1,5 +1,10 @@
 package com.app.nurseryServer.dto;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.Pattern;
+
 import java.util.List;
 
 /**
@@ -8,9 +13,10 @@ import java.util.List;
  * Order is created AFTER payment succeeds, not before
  */
 public record PaymentInitiateRequest(
-        List<OrderItemRequest> items,   // Cart items to purchase
-        String address,                  // Delivery address
-        String email,                    // Customer email
-        String phoneNumber,              // Customer phone
+        @NotEmpty(message = "At least one item is required")
+        List<@Valid OrderItemRequest> items,
+        @NotBlank(message = "Address is required")
+        @Pattern(regexp = ".{10,}", message = "Address must be at least 10 characters")
+        String address,
         String discountCode              // Optional discount code
 ) {}

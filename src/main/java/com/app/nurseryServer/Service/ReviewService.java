@@ -23,7 +23,7 @@ public class ReviewService {
         this.productRepo = productRepo;
     }
 
-    // ✅ Create review with full validation and product lookup
+    //   Create review with full validation and product lookup
     public Review createReviewWithValidation(User user, String productId, Integer rating, String comment) {
         // Validate rating
         if (rating < 1 || rating > 5) {
@@ -59,8 +59,8 @@ public class ReviewService {
         return reviewRepo.save(review);
     }
 
-    public List<Review> getProductReviews(UUID productId) {
-        return reviewRepo.findByProductId(productId);
+    public List<Review> getProductReviews(String productId) {
+        return reviewRepo.findByProductProductId(productId);
     }
 
     public List<Review> getUserReviews(String userId) {

@@ -9,6 +9,6 @@ public class HomeController {
 
     @GetMapping("/")
     public String home() {
-        return "Nersury  API RUNNING ON!";
+        return "Nursery API RUNNING ON!";
     }
 }

@@ -19,8 +19,8 @@ public class CorsConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        // ✅ Set false for stateless JWT authentication
-        config.setAllowCredentials(false);
+        //   Set false for stateless JWT authentication
+        config.setAllowCredentials(true);
         
         // Parse allowed origins from environment variable
         List<String> origins = new ArrayList<>();

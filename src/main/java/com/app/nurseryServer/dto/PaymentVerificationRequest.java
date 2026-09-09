@@ -1,17 +1,17 @@
 package com.app.nurseryServer.dto;
 
-import java.util.List;
+import jakarta.validation.constraints.NotBlank;
 
 /**
  * Request sent by frontend after successful Razorpay payment
- * Contains payment proof + cart items for order creation (Industry Standard)
- * Items must be resent to ensure they haven't changed since payment initiation
+ * Contains only the proof returned by Razorpay Checkout. The order is created
+ * from the immutable snapshot saved during payment initiation.
  */
 public record PaymentVerificationRequest(
+        @NotBlank(message = "Razorpay order ID is required")
         String razorpayOrderId,     // From Razorpay success response
+        @NotBlank(message = "Razorpay payment ID is required")
         String razorpayPaymentId,   // From Razorpay success response
-        String razorpaySignature,   // From Razorpay - for verification (CRITICAL)
-        List<OrderItemRequest> items,  // Cart items to create order
-        String address,             // Delivery address
-        String discountCode         // Optional discount code
+        @NotBlank(message = "Razorpay signature is required")
+        String razorpaySignature    // From Razorpay - for verification (CRITICAL)
 ) {}

@@ -15,6 +15,9 @@ public class RazorpayConfig {
     @Value("${payment.currency:INR}")
     public String currency;
 
+    @Value("${razorpay.webhook.secret:}")
+    private String webhookSecret;
+
     // Getters for accessing in services
     public String getKeyId() {
         return keyId;
@@ -26,5 +29,9 @@ public class RazorpayConfig {
 
     public String getCurrency() {
         return currency;
+    }
+
+    public String getWebhookSecret() {
+        return webhookSecret;
     }
 }

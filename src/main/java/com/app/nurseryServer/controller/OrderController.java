@@ -6,6 +6,8 @@ import com.app.nurseryServer.dto.*;
 import com.app.nurseryServer.model.Order;
 import com.app.nurseryServer.model.MyUserDetails;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -54,13 +56,13 @@ public class OrderController {
     }
 
     @GetMapping
-    public ResponseEntity<?> getUserOrders(@AuthenticationPrincipal MyUserDetails userDetails) {
+    public ResponseEntity<?> getUserOrders(@AuthenticationPrincipal MyUserDetails userDetails, Pageable pageable) {
         if (userDetails == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("User not authenticated");
         }
         try {
-            List<Order> orders = orderService.getUserOrders(userDetails.getUser().getUserId());
-            return ResponseEntity.ok(orders.stream().map(orderService::toOrderResponse).collect(Collectors.toList()));
+            Page<Order> orders = orderService.getUserOrders(userDetails.getUser().getUserId(), pageable);
+            return ResponseEntity.ok(orders.map(orderService::toOrderResponse));
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(Map.of("error", e.getMessage()));
@@ -69,11 +71,11 @@ public class OrderController {
 
     @GetMapping("/status/{status}")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
-    public ResponseEntity<?> getOrdersByStatus(@PathVariable String status) {
+    public ResponseEntity<?> getOrdersByStatus(@PathVariable String status, Pageable pageable) {
         try {
             OrderStatus orderStatus = OrderStatus.valueOf(status.toUpperCase());
-            List<Order> orders = orderService.getOrdersByStatus(orderStatus);
-            return ResponseEntity.ok(orders.stream().map(orderService::toOrderResponse).collect(Collectors.toList()));
+            Page<Order> orders = orderService.getOrdersByStatus(orderStatus, pageable);
+            return ResponseEntity.ok(orders.map(orderService::toOrderResponse));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
@@ -81,10 +83,10 @@ public class OrderController {
 
     @GetMapping("/all")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
-    public ResponseEntity<?> getAllOrders() {
+    public ResponseEntity<?> getAllOrders(Pageable pageable) {
         try {
-            List<Order> orders = orderService.getAllOrders();
-            return ResponseEntity.ok(orders.stream().map(orderService::toOrderResponse).collect(Collectors.toList()));
+            Page<Order> orders = orderService.getAllOrders(pageable);
+            return ResponseEntity.ok(orders.map(orderService::toOrderResponse));
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(Map.of("error", e.getMessage()));

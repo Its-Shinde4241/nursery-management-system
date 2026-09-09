@@ -1,11 +1,9 @@
 package com.app.nurseryServer.controller;
 
 import com.app.nurseryServer.Service.ReviewService;
-import com.app.nurseryServer.Service.ProductService;
 import com.app.nurseryServer.dto.ReviewCreateRequest;
 import com.app.nurseryServer.dto.ReviewResponse;
 import com.app.nurseryServer.dto.ReviewUpdateRequest;
-import com.app.nurseryServer.model.Product;
 import com.app.nurseryServer.model.Review;
 import com.app.nurseryServer.model.MyUserDetails;
 import org.springframework.http.HttpStatus;
@@ -23,11 +21,9 @@ import java.util.stream.Collectors;
 public class ReviewController {
 
     private final ReviewService reviewService;
-    private final ProductService productService;
 
-    public ReviewController(ReviewService reviewService, ProductService productService) {
+    public ReviewController(ReviewService reviewService) {
         this.reviewService = reviewService;
-        this.productService = productService;
     }
 
     @PostMapping
@@ -40,7 +36,7 @@ public class ReviewController {
                 return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("User not authenticated");
             }
             
-            // ✅ Service handles product lookup, validation, and review creation
+            //   Service handles product lookup, validation, and review creation
             Review createdReview = reviewService.createReviewWithValidation(
                     userDetails.getUser(),
                     request.productId(),
@@ -54,7 +50,7 @@ public class ReviewController {
     }
 
     @GetMapping("/product/{productId}")
-    public ResponseEntity<?> getProductReviews(@PathVariable UUID productId) {
+    public ResponseEntity<?> getProductReviews(@PathVariable String productId) {
         try {
             return ResponseEntity.ok(reviewService.getProductReviews(productId).stream()
                     .map(this::toReviewResponse).collect(Collectors.toList()));
@@ -90,8 +86,23 @@ public class ReviewController {
     @PutMapping("/{id}")
     public ResponseEntity<?> updateReview(
             @PathVariable UUID id,
-            @RequestBody ReviewUpdateRequest request) {
+            @RequestBody ReviewUpdateRequest request,
+            @AuthenticationPrincipal MyUserDetails userDetails) {
         try {
+            if (userDetails == null) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("User not authenticated");
+            }
+
+            Review existingReview = reviewService.getReviewById(id);
+            boolean isOwner = existingReview.getUser().getUserId().equals(userDetails.getUser().getUserId());
+            boolean isAdmin = userDetails.getUser().getRoles().stream()
+                    .anyMatch(role -> role.toString().contains("ADMIN"));
+
+            if (!isOwner && !isAdmin) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(Map.of("error", "You can only update your own review"));
+            }
+
             Review updatedReview = reviewService.updateReview(id, request.rating(), request.comment());
             return ResponseEntity.ok(toReviewResponse(updatedReview));
         } catch (Exception e) {
@@ -101,8 +112,24 @@ public class ReviewController {
 
     @PreAuthorize("isAuthenticated()")
     @DeleteMapping("/{id}")
-    public ResponseEntity<?> deleteReview(@PathVariable UUID id) {
+    public ResponseEntity<?> deleteReview(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal MyUserDetails userDetails) {
         try {
+            if (userDetails == null) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("User not authenticated");
+            }
+
+            Review existingReview = reviewService.getReviewById(id);
+            boolean isOwner = existingReview.getUser().getUserId().equals(userDetails.getUser().getUserId());
+            boolean isAdmin = userDetails.getUser().getRoles().stream()
+                    .anyMatch(role -> role.toString().contains("ADMIN"));
+
+            if (!isOwner && !isAdmin) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(Map.of("error", "You can only delete your own review"));
+            }
+
             reviewService.deleteReview(id);
             return ResponseEntity.ok(Map.of("message", "Review deleted successfully"));
         } catch (Exception e) {

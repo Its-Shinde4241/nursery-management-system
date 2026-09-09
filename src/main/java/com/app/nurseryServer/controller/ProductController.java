@@ -3,9 +3,10 @@ package com.app.nurseryServer.controller;
 import com.app.nurseryServer.Service.CategoryService;
 import com.app.nurseryServer.Service.ProductService;
 import com.app.nurseryServer.dto.*;
-import com.app.nurseryServer.model.Category;
 import com.app.nurseryServer.model.Product;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -54,12 +55,10 @@ public class ProductController {
     }
 
     @GetMapping
-    public ResponseEntity<?> getAllProducts() {
+    public ResponseEntity<?> getAllProducts(Pageable pageable) {
         try {
-            List<ProductResponse> products = productService.getAllProducts().stream()
-                    .map(this::convertProductToResponse)
-                    .collect(Collectors.toList());
-            return ResponseEntity.ok(products);
+            Page<Product> products = productService.getAllProducts(pageable);
+            return ResponseEntity.ok(products.map(this::convertProductToResponse));
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(Map.of("error", e.getMessage()));
@@ -114,14 +113,23 @@ public class ProductController {
         }
     }
 
-    @GetMapping("/category/{categoryId}")
-    public ResponseEntity<?> getProductsByCategory(@PathVariable String categoryId) {
+    @PreAuthorize("hasRole('ADMIN')")
+    @DeleteMapping("/images")
+    public ResponseEntity<?> deleteProductImages(@RequestBody List<String> imageUrls) {
         try {
-            Category category = categoryService.getCategoryByCategoryId(categoryId);
-            List<ProductResponse> products = productService.getProductsByCategory(category.getId()).stream()
-                    .map(this::convertProductToResponse)
-                    .collect(Collectors.toList());
-            return ResponseEntity.ok(products);
+            productService.deleteProductImages(imageUrls);
+            return ResponseEntity.ok(Map.of("message", "Images deleted successfully"));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    @GetMapping("/category/{categoryId}")
+    public ResponseEntity<?> getProductsByCategory(@PathVariable String categoryId, Pageable pageable) {
+        try {
+            categoryService.getCategoryByCategoryId(categoryId);
+            Page<Product> products = productService.getProductsByCategory(categoryId, pageable);
+            return ResponseEntity.ok(products.map(this::convertProductToResponse));
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(Map.of("error", e.getMessage()));
@@ -129,13 +137,11 @@ public class ProductController {
     }
 
     @GetMapping("/status/{status}")
-    public ResponseEntity<?> getProductsByStatus(@PathVariable String status) {
+    public ResponseEntity<?> getProductsByStatus(@PathVariable String status, Pageable pageable) {
         try {
             ProductStatus productStatus = ProductStatus.valueOf(status.toUpperCase());
-            List<ProductResponse> products = productService.getProductsByStatus(productStatus).stream()
-                    .map(this::convertProductToResponse)
-                    .collect(Collectors.toList());
-            return ResponseEntity.ok(products);
+            Page<Product> products = productService.getProductsByStatus(productStatus, pageable);
+            return ResponseEntity.ok(products.map(this::convertProductToResponse));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
