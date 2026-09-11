@@ -8,6 +8,8 @@ public record ProductResponse(
         String name,
         String description,
         BigDecimal price,
+        BigDecimal taxRate,
+        String taxCategory,
         Integer stockQuantity,
         String categoryId,
         List<ProductImageResponse> images,

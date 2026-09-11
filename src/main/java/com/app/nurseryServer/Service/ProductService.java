@@ -36,6 +36,7 @@ public class ProductService {
 
     // Create product with full validation and enum conversion
     public Product createProductWithImages(String name, String description, java.math.BigDecimal price,
+                                           java.math.BigDecimal taxRate, String taxCategory,
                                            Integer stockQuantity, String statusStr, String categoryId,
                                            MultipartFile[] images) throws IOException {
         // Validate images
@@ -54,6 +55,8 @@ public class ProductService {
         product.setName(name);
         product.setDescription(description);
         product.setPrice(price);
+        product.setTaxRate(taxRate);
+        product.setTaxCategory(taxCategory);
         product.setStockQuantity(stockQuantity);
         product.setStatus(status);
         product.setCategory(category);
@@ -114,6 +117,12 @@ public class ProductService {
 
         if (request.price() != null) {
             product.setPrice(request.price());
+        }
+        if (request.taxRate() != null) {
+            product.setTaxRate(request.taxRate());
+        }
+        if (request.taxCategory() != null) {
+            product.setTaxCategory(request.taxCategory());
         }
 
         if (request.stockQuantity() != null) {

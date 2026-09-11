@@ -16,6 +16,11 @@ public record ProductCreateRequest(
         @NotNull(message = "Product price is required")
         @DecimalMin(value = "0.01", message = "Price must be greater than 0")
         BigDecimal price,
+
+        @NotNull @DecimalMin("0") @DecimalMax("100")
+        BigDecimal taxRate,
+
+        String taxCategory,
         
         @NotNull(message = "Stock quantity is required")
         @Min(value = 0, message = "Stock quantity cannot be negative")

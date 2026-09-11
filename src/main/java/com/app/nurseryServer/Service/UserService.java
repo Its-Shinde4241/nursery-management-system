@@ -4,6 +4,8 @@ import com.app.nurseryServer.dto.AuthProvider;
 import com.app.nurseryServer.dto.Role;
 import com.app.nurseryServer.dto.UserRequest;
 import com.app.nurseryServer.dto.UserResponse;
+import com.app.nurseryServer.dto.DeliveryAddress;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.app.nurseryServer.model.MyUserDetails;
 import com.app.nurseryServer.Repo.UserRepo;
 import com.app.nurseryServer.model.User;
@@ -29,10 +31,12 @@ public class UserService implements UserDetailsService {
     private final UserRepo userRepo;
 
     private final PasswordEncoder passwordEncoder;
+    private final ObjectMapper objectMapper;
 
-    UserService(PasswordEncoder passwordEncoder, UserRepo userRepo) {
+    UserService(PasswordEncoder passwordEncoder, UserRepo userRepo, ObjectMapper objectMapper) {
         this.passwordEncoder = passwordEncoder;
         this.userRepo = userRepo;
+        this.objectMapper = objectMapper;
     }
 
     @Override
@@ -89,8 +93,47 @@ public class UserService implements UserDetailsService {
                 user.getGender(),
                 user.getRoles() == null ? Set.of(Role.CUSTOMER) : user.getRoles(),
                 user.getCreatedAt(),
-                user.getUpdatedAt()
+                user.getUpdatedAt(),
+                isProfileComplete(user)
         );
+    }
+
+    private boolean isProfileComplete(User user) {
+        if (user.getPhoneNumber() == null || user.getPhoneNumber().isBlank()
+                || user.getAddress() == null || user.getAddress().isBlank()) {
+            return false;
+        }
+
+        try {
+            DeliveryAddress address = objectMapper.readValue(user.getAddress(), DeliveryAddress.class);
+            return address.fullName() != null && !address.fullName().isBlank()
+                    && address.phone() != null && !address.phone().isBlank()
+                    && address.addressLine1() != null && !address.addressLine1().isBlank()
+                    && address.city() != null && !address.city().isBlank()
+                    && address.state() != null && !address.state().isBlank()
+                    && address.postalCode() != null && address.postalCode().matches("\\d{6}");
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    public String validateAddressJson(String value) {
+        try {
+            DeliveryAddress address = objectMapper.readValue(value, DeliveryAddress.class);
+            if (address.fullName() == null || address.fullName().isBlank()
+                    || address.phone() == null || !address.phone().matches("[0-9+()\\- ]{7,20}")
+                    || address.addressLine1() == null || address.addressLine1().isBlank()
+                    || address.city() == null || address.city().isBlank()
+                    || address.state() == null || address.state().isBlank()
+                    || address.postalCode() == null || !address.postalCode().matches("\\d{6}")) {
+                throw new IllegalArgumentException("Complete delivery address is required");
+            }
+            return objectMapper.writeValueAsString(address);
+        } catch (IllegalArgumentException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalArgumentException("Address must be a valid structured address");
+        }
     }
 
     public List<UserResponse> getAllUserResponses() {
@@ -142,19 +185,4 @@ public class UserService implements UserDetailsService {
         return userRepo.save(user);
     }
 
-    // Lock account after excessive failed login attempts
-    public void lockAccount(String email) {
-        User user = userRepo.findByEmail(email)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found"));
-        user.setAccountLocked(true);
-        user.setUpdatedAt(LocalDateTime.now());
-        userRepo.save(user);
-    }
-
-    // Check if account is locked
-    public boolean isAccountLocked(String email) {
-        return userRepo.findByEmail(email)
-                .map(User::getAccountLocked)
-                .orElse(false);
-    }
 }

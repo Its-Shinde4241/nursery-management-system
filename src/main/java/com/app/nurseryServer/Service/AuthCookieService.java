@@ -32,20 +32,4 @@ public class AuthCookieService {
         );
     }
 
-    public void clearAccessToken(HttpServletResponse response) {
-
-        ResponseCookie cookie = ResponseCookie
-                .from("access_token", "")
-                .httpOnly(true)
-                .secure(secureCookie) // true in production
-                .sameSite("Lax")
-                .path("/")
-                .maxAge(0)
-                .build();
-
-        response.addHeader(
-                HttpHeaders.SET_COOKIE,
-                cookie.toString()
-        );
-    }
 }

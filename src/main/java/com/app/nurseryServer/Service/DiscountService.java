@@ -44,17 +44,6 @@ public class DiscountService {
         return discountRepo.save(discount);
     }
 
-    public Discount createDiscount(String code, Double percentage, LocalDate expiryDate) {
-        if (discountRepo.existsByCode(code)) {
-            throw new RuntimeException("Discount code '" + code + "' already exists");
-        }
-        Discount discount = new Discount();
-        discount.setCode(code);
-        discount.setDiscountPercentage(percentage);
-        discount.setExpiryDate(expiryDate);
-        discount.setIsActive(true);
-        return discountRepo.save(discount);
-    }
 
     public Discount getDiscountByCode(String code) {
         return discountRepo.findByCode(code)
@@ -101,15 +90,6 @@ public class DiscountService {
             discount.setIsActive(isActive);
         }
 
-        return discountRepo.save(discount);
-    }
-
-    public Discount updateDiscount(UUID id, Double percentage, LocalDate expiryDate, Boolean isActive) {
-        Discount discount = discountRepo.findById(id)
-                .orElseThrow(() -> new RuntimeException("Discount not found"));
-        discount.setDiscountPercentage(percentage);
-        discount.setExpiryDate(expiryDate);
-        discount.setIsActive(isActive);
         return discountRepo.save(discount);
     }
 

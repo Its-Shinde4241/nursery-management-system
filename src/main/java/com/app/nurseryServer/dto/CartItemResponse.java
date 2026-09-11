@@ -5,6 +5,7 @@ public record CartItemResponse(
         String productId,
         Integer quantity,
         String productName,
-        java.math.BigDecimal price
+        java.math.BigDecimal price,
+        java.math.BigDecimal taxRate
 ) {
 }

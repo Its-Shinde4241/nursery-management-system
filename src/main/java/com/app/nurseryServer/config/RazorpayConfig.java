@@ -1,11 +1,14 @@
 package com.app.nurseryServer.config;
 
+import lombok.Getter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 
+@Getter
 @Configuration
 public class RazorpayConfig {
 
+    // Getters for accessing in services
     @Value("${razorpay.key.id}")
     public String keyId;
 
@@ -18,20 +21,4 @@ public class RazorpayConfig {
     @Value("${razorpay.webhook.secret:}")
     private String webhookSecret;
 
-    // Getters for accessing in services
-    public String getKeyId() {
-        return keyId;
-    }
-
-    public String getKeySecret() {
-        return keySecret;
-    }
-
-    public String getCurrency() {
-        return currency;
-    }
-
-    public String getWebhookSecret() {
-        return webhookSecret;
-    }
 }

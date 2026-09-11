@@ -40,14 +40,13 @@ public class PaymentOrderController {
         try {
             OrderCreateRequest orderRequest = new OrderCreateRequest(
                     request.items(),
-                    request.address(),
+                    request.shippingAddress(),
                     request.discountCode()
             );
             
             PaymentOrder paymentOrder = paymentOrderService.initiatePayment(
                     userDetails.getUser(),
-                    orderRequest,
-                    request
+                    orderRequest
             );
 
             PaymentInitiateResponse response = new PaymentInitiateResponse(

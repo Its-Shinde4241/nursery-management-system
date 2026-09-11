@@ -12,6 +12,7 @@ public record CheckoutItemSnapshot(
         String productId,
         String productName,
         BigDecimal unitPrice,
+        BigDecimal taxRate,
         Integer quantity
 ) {
 }

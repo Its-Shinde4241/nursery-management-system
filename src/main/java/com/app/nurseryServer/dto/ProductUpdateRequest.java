@@ -10,6 +10,10 @@ public record ProductUpdateRequest(
 
         @DecimalMin(value = "0.01", message = "Price must be greater than 0") BigDecimal price,
 
+        @DecimalMin("0") @DecimalMax("100") BigDecimal taxRate,
+
+        String taxCategory,
+
         @Min(value = 0, message = "Stock quantity cannot be negative") Integer stockQuantity,
 
         String categoryId,

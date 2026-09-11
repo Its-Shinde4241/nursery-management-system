@@ -130,6 +130,7 @@ public class CartController {
                         item.getQuantity(),
                         item.getProduct().getName(),
                         item.getProduct().getPrice()
+                        , item.getProduct().getTaxRate()
                 ))
                 .collect(Collectors.toList());
         

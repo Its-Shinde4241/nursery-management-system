@@ -1,9 +1,8 @@
 package com.app.nurseryServer.dto;
 
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
-import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.NotNull;
 
 import java.util.List;
 
@@ -15,8 +14,8 @@ import java.util.List;
 public record PaymentInitiateRequest(
         @NotEmpty(message = "At least one item is required")
         List<@Valid OrderItemRequest> items,
-        @NotBlank(message = "Address is required")
-        @Pattern(regexp = ".{10,}", message = "Address must be at least 10 characters")
-        String address,
+        @NotNull(message = "Shipping address is required")
+        @Valid
+        DeliveryAddress shippingAddress,
         String discountCode              // Optional discount code
 ) {}

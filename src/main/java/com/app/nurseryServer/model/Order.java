@@ -34,7 +34,7 @@ public class Order {
     @JsonBackReference
     private User user;
 
-    @OneToOne(mappedBy = "order", fetch = FetchType.LAZY)
+    @OneToOne(mappedBy = "order")
     @ToString.Exclude
     @EqualsAndHashCode.Exclude
     private PaymentOrder paymentOrder;

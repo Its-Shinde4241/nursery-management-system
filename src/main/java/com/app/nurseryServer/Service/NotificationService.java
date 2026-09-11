@@ -43,10 +43,6 @@ public class NotificationService {
                 .orElseThrow(() -> new RuntimeException("Notification not found"));
     }
 
-    public Notification getNotificationByNotificationId(String notificationId) {
-        return notificationRepo.findByNotificationId(notificationId)
-                .orElseThrow(() -> new RuntimeException("Notification not found: " + notificationId));
-    }
 
     public Notification markAsRead(UUID id) {
         Notification notification = getNotificationById(id);

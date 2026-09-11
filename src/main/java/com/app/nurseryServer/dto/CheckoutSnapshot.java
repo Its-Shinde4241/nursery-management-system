@@ -8,7 +8,7 @@ import java.util.List;
  */
 public record CheckoutSnapshot(
         List<CheckoutItemSnapshot> items,
-        String address,
+        DeliveryAddress shippingAddress,
         String discountCode,
         BigDecimal subtotal,
         BigDecimal discountAmount,

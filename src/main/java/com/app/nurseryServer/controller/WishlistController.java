@@ -1,7 +1,6 @@
 package com.app.nurseryServer.controller;
 
 import com.app.nurseryServer.Service.WishlistService;
-import com.app.nurseryServer.Service.ProductService;
 import com.app.nurseryServer.dto.WishlistResponse;
 import com.app.nurseryServer.model.Product;
 import com.app.nurseryServer.model.Wishlist;

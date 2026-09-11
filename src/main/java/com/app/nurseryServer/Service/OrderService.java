@@ -37,19 +37,20 @@ public class OrderService {
     private final NotificationService notificationService;
     private final ProductRepo productRepo;
     private final PaymentOrderRepo paymentOrderRepo;
-    private static final BigDecimal TAX_RATE = new BigDecimal("0.10");
     private static final BigDecimal SHIPPING_COST = new BigDecimal("5.00");
+    private final TaxEngine taxEngine;
 
     public OrderService(OrderRepo orderRepo, ProductService productService,
                         DiscountService discountService,
                         NotificationService notificationService, ProductRepo productRepo,
-                        PaymentOrderRepo paymentOrderRepo) {
+                        PaymentOrderRepo paymentOrderRepo, TaxEngine taxEngine) {
         this.orderRepo = orderRepo;
         this.productService = productService;
         this.discountService = discountService;
         this.notificationService = notificationService;
         this.productRepo = productRepo;
         this.paymentOrderRepo = paymentOrderRepo;
+        this.taxEngine = taxEngine;
     }
 
     /**
@@ -80,6 +81,7 @@ public class OrderService {
                             product.getProductId(),
                             product.getName(),
                             product.getPrice(),
+                            product.getTaxRate() == null ? BigDecimal.ZERO : product.getTaxRate(),
                             quantity
                     );
                 })
@@ -89,7 +91,14 @@ public class OrderService {
                 .map(item -> item.unitPrice().multiply(BigDecimal.valueOf(item.quantity())))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal discountAmount = applyDiscount(request.discountCode(), subtotal);
-        BigDecimal taxAmount = calculateTax(subtotal, discountAmount);
+        BigDecimal taxAmount = items.stream()
+                .map(item -> {
+                    BigDecimal itemGross = item.unitPrice().multiply(BigDecimal.valueOf(item.quantity()));
+                    BigDecimal itemDiscount = discountAmount.multiply(itemGross).divide(subtotal, 2, java.math.RoundingMode.HALF_UP);
+                    return taxEngine.calculate(itemGross.subtract(itemDiscount), item.taxRate(),
+                            request.shippingAddress().state()).total();
+                })
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal shippingCost = SHIPPING_COST;
         BigDecimal totalPrice = subtotal
                 .subtract(discountAmount)
@@ -99,7 +108,7 @@ public class OrderService {
 
         return new CheckoutSnapshot(
                 items,
-                request.address(),
+                request.shippingAddress(),
                 request.discountCode(),
                 subtotal.setScale(2, java.math.RoundingMode.HALF_UP),
                 discountAmount.setScale(2, java.math.RoundingMode.HALF_UP),
@@ -113,7 +122,7 @@ public class OrderService {
     public Order createOrderFromPaidCheckout(User user, CheckoutSnapshot snapshot) {
         Order order = new Order();
         order.setUser(user);
-        order.setAddress(snapshot.address());
+        order.setAddress(snapshot.shippingAddress().formatted());
         order.setStatus(OrderStatus.CONFIRMED);
         order.setBookingDate(LocalDateTime.now());
 
@@ -126,6 +135,16 @@ public class OrderService {
                     item.setProduct(product);
                     item.setQuantity(itemSnapshot.quantity());
                     item.setPrice(itemSnapshot.unitPrice());
+                    var tax = taxEngine.calculate(
+                            itemSnapshot.unitPrice().multiply(BigDecimal.valueOf(itemSnapshot.quantity())),
+                            itemSnapshot.taxRate(),
+                            snapshot.shippingAddress().state());
+                    item.setTaxRate(tax.rate());
+                    item.setCgstAmount(tax.cgst());
+                    item.setSgstAmount(tax.sgst());
+                    item.setIgstAmount(tax.igst());
+                    item.setTaxAmount(tax.total());
+                    item.setTaxType(tax.type());
                     item.setOrder(order);
                     return item;
                 })
@@ -172,14 +191,6 @@ public class OrderService {
         }
         return discountAmount;
     }
-
-    private BigDecimal calculateTax(BigDecimal subtotal, BigDecimal discountAmount) {
-        return subtotal.subtract(discountAmount)
-                .multiply(TAX_RATE)
-                .setScale(2, java.math.RoundingMode.HALF_UP);
-    }
-
-
 
     public Order getOrderByOrderId(String orderId) {
         return orderRepo.findDetailedByOrderId(orderId)
@@ -276,7 +287,13 @@ public class OrderService {
                         item.getProduct().getProductId(),
                         item.getProduct().getName(),
                         item.getPrice(),
-                        item.getQuantity()))
+                        item.getQuantity(),
+                        item.getTaxRate(),
+                        item.getCgstAmount(),
+                        item.getSgstAmount(),
+                        item.getIgstAmount(),
+                        item.getTaxAmount(),
+                        item.getTaxType()))
                 .collect(Collectors.toList());
 
         return new OrderResponse(

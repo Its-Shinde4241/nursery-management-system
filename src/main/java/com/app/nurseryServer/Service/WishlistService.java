@@ -25,15 +25,6 @@ public class WishlistService {
         this.userRepo = userRepo;
     }
 
-    public Wishlist getOrCreateWishlist(User user) {
-        Optional<Wishlist> existingWishlist = wishlistRepo.findByUserId(user.getUserId());
-        if (existingWishlist.isPresent()) {
-            return existingWishlist.get();
-        }
-        Wishlist wishlist = new Wishlist();
-        wishlist.setUser(user);
-        return wishlistRepo.save(wishlist);
-    }
 
     public void addToWishlist(String userId, String productId) {
         Wishlist wishlist = getOrCreateWishlistByUserId(userId);

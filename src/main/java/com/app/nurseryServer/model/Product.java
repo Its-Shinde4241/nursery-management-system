@@ -42,6 +42,13 @@ public class Product {
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal price;
 
+    @Column(name = "tax_rate", nullable = false, precision = 5, scale = 2)
+    @Builder.Default
+    private BigDecimal taxRate = BigDecimal.ZERO;
+
+    @Column(name = "tax_category", length = 100)
+    private String taxCategory;
+
     @Column(nullable = false)
     private Integer stockQuantity;
 
@@ -66,8 +73,4 @@ public class Product {
     @Version
     private Long version;
 
-    public void addImage(ProductImage image) {
-        images.add(image);
-        image.setProduct(this);
-    }
 }

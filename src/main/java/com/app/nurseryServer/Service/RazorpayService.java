@@ -159,19 +159,4 @@ public class RazorpayService {
         }
     }
 
-    /**
-     * Helper: Convert paise to rupees
-     * Used when displaying amounts
-     */
-    public static BigDecimal paiseToRupees(long paise) {
-        return BigDecimal.valueOf(paise).divide(BigDecimal.valueOf(100));
-    }
-
-    /**
-     * Helper: Convert rupees to paise
-     * Used when sending to Razorpay API
-     */
-    public static long rupeesToPaise(BigDecimal rupees) {
-        return rupees.multiply(BigDecimal.valueOf(100)).longValue();
-    }
-}
+  }

@@ -13,5 +13,6 @@ public record UserResponse(
         String gender,
         java.util.Set<Role> roles,
         LocalDateTime createdAt,
-        LocalDateTime updatedAt) {
+        LocalDateTime updatedAt,
+        boolean profileComplete) {
 }

@@ -6,7 +6,6 @@ import com.app.nurseryServer.Repo.ProcessedWebhookEventRepo;
 import com.app.nurseryServer.Repo.UserRepo;
 import com.app.nurseryServer.dto.OrderCreateRequest;
 import com.app.nurseryServer.dto.OrderStatus;
-import com.app.nurseryServer.dto.PaymentInitiateRequest;
 import com.app.nurseryServer.dto.PaymentStatus;
 import com.app.nurseryServer.dto.CheckoutSnapshot;
 import com.app.nurseryServer.model.PaymentOrder;
@@ -55,13 +54,8 @@ public class PaymentOrderService {
 
 
 
-    public List<PaymentOrder> getPaymentOrdersByOrderId(java.util.UUID orderId) {
-        return paymentOrderRepo.findByOrder_Id(orderId)
-                .map(List::of)
-                .orElseGet(List::of);
-    }
 
-    public PaymentOrder initiatePayment(User user, OrderCreateRequest orderRequest, PaymentInitiateRequest request) {
+    public PaymentOrder initiatePayment(User user, OrderCreateRequest orderRequest) {
         CheckoutSnapshot checkoutSnapshot = orderService.reserveStockAndCreateSnapshot(orderRequest);
         try {
             PaymentOrder paymentOrder = new PaymentOrder();
@@ -89,17 +83,7 @@ public class PaymentOrderService {
             throw new RuntimeException("Failed to initiate payment: " + e.getMessage());
         }
     }
-    
-    public PaymentOrder initiatePaymentLegacy(PaymentOrder paymentOrder) {
-        try {
-            String razorpayOrderId = razorpayService.createRazorpayOrder(paymentOrder);
-            paymentOrder.setRazorpayOrderId(razorpayOrderId);
-            paymentOrder.setStatus(PaymentStatus.CREATED);
-            return paymentOrderRepo.save(paymentOrder);
-        } catch (Exception e) {
-            throw new RuntimeException("Failed to initiate payment: " + e.getMessage());
-        }
-    }
+
 
     public PaymentOrder verifyAndCompletePayment(
             String razorpayOrderId,

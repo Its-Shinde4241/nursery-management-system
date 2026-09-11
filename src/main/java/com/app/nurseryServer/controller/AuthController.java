@@ -425,7 +425,7 @@ public class AuthController {
                         !updateRequest.address().isBlank()) {
 
                     user.setAddress(
-                            updateRequest.address()
+                            userService.validateAddressJson(updateRequest.address())
                     );
                 }
 

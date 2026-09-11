@@ -49,15 +49,7 @@ public class ReviewService {
         return reviewRepo.save(review);
     }
 
-    public Review createReview(Review review) {
-        if (reviewRepo.existsByProductIdAndUserId(review.getProduct().getId(), review.getUser().getUserId())) {
-            throw new RuntimeException("User has already reviewed this product");
-        }
-        if (review.getRating() < 1 || review.getRating() > 5) {
-            throw new RuntimeException("Rating must be between 1 and 5");
-        }
-        return reviewRepo.save(review);
-    }
+
 
     public List<Review> getProductReviews(String productId) {
         return reviewRepo.findByProductProductId(productId);
@@ -72,10 +64,6 @@ public class ReviewService {
                 .orElseThrow(() -> new RuntimeException("Review not found"));
     }
 
-    public Review getReviewByReviewId(String reviewId) {
-        return reviewRepo.findByReviewId(reviewId)
-                .orElseThrow(() -> new RuntimeException("Review not found: " + reviewId));
-    }
 
     public Review updateReview(UUID id, Integer rating, String comment) {
         Review review = getReviewById(id);

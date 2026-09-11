@@ -11,7 +11,6 @@ import java.util.UUID;
 
 @Repository
 public interface PaymentOrderRepo extends JpaRepository<PaymentOrder, UUID> {
-    Optional<PaymentOrder> findByPaymentOrderId(String paymentOrderId);
     Optional<PaymentOrder> findByRazorpayOrderId(String razorpayOrderId);
     Optional<PaymentOrder> findByRazorpayPaymentId(String razorpayPaymentId);
     List<PaymentOrder> findByStatus(PaymentStatus status);
